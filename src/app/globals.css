@@ -25,9 +25,10 @@ body {
 @utility label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted; }
 
 /* ---------- Public landing page (/waitlist) ---------- */
-/* The landing page brings its own header and footer, so hide the app chrome there. */
-body:has(.landing) > :not(main) { display: none; }
-body:has(.landing) > main { max-width: none; padding: 0; }
+/* The landing page brings its own header and footer, so hide the app chrome there. After a client-side
+   navigation Next keeps the old page in the DOM hidden with an inline display:none, so ignore it then. */
+body:has(.landing:not([style*="display: none"])) > :not(main) { display: none; }
+body:has(.landing:not([style*="display: none"])) > main { max-width: none; padding: 0; }
 
 .landing {
   --lime: #C6F432;

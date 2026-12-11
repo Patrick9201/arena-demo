@@ -1,17 +1,17 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { APP_NAME, MAX_STAKE, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, SUPPORT_EMAIL } from '@/lib/config';
+import { APP_NAME, MAX_STAKE, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, SUPPORT_EMAIL, DISCORD_URL } from '@/lib/config';
 
 export const metadata: Metadata = { title: `Help and FAQ – ${APP_NAME}` };
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
-  { q: `What is ${APP_NAME}?`, a: <>A place to challenge friends and other players to 1v1 console matches, put play credits on the line, and build a win/loss record.</> },
+  { q: `What is ${APP_NAME}?`, a: <>A place to challenge friends and other players to console matches, put play credits on the line, and build a win/loss record. 1v1s work today, and squad vs squad team matches are coming next.</> },
   { q: 'Is this real money?', a: <>No. This demo uses play credits only. They can&apos;t be bought, sold, withdrawn or swapped for anything of value.</> },
   { q: 'How do I get credits?', a: <>You get {SIGNUP_CREDITS.toLocaleString()} free credits when you sign up. Win matches to earn more, or <Link href="/invite" className="text-brand">invite friends</Link>: you both get {REFERRAL_CREDITS} credits once they finish {REFERRAL_MIN_MATCHES} matches of {REFERRAL_MIN_STAKE}+ credits against {REFERRAL_MIN_OPPONENTS} different players (not you).</> },
-  { q: 'How does a challenge work?', a: <>Pick a game, mode and stake (up to {MAX_STAKE} credits), and either send it to a player or leave it open. Your stake is held when you create it. When someone accepts, their stake is held too. Play the match, then both report the result.</> },
-  { q: 'How much does the winner get?', a: <>Both stakes, minus a {RAKE_PERCENT}% demo fee. For example, two 100-credit stakes pay the winner 180.</> },
-  { q: 'Can I cancel a challenge?', a: <>Yes, while it&apos;s still open and nobody has accepted it. Your stake comes straight back.</> },
-  { q: 'What if we both say we won?', a: <>The match is marked disputed and the stakes stay held. Upload a scoreboard screenshot as proof and a moderator will decide. See the <Link href="/dispute-rules" className="text-brand">dispute rules</Link>.</> },
+  { q: 'How does a challenge work?', a: <>Pick a game, mode and entry (up to {MAX_STAKE} credits), and either send it to a player or leave it open. Your entry is held when you create it. When someone accepts, their entry is held too. Play the match, then both report the result.</> },
+  { q: 'How much does the winner get?', a: <>Both entries, minus a {RAKE_PERCENT}% demo fee. For example, two 100-credit entries pay the winner 180.</> },
+  { q: 'Can I cancel a challenge?', a: <>Yes, while it&apos;s still open and nobody has accepted it. Your entry comes straight back.</> },
+  { q: 'What if we both say we won?', a: <>The match is marked disputed and both entries stay held. Upload a scoreboard screenshot as proof and a moderator will decide. See the <Link href="/dispute-rules" className="text-brand">dispute rules</Link>.</> },
   { q: 'What counts as proof?', a: <>A clear screenshot of the final result screen showing both gamertags and the score. JPG, PNG or WebP, up to 3 per player per match.</> },
   { q: 'Can other people see my credits?', a: <>Not unless you choose to. Turn amounts on or off in <Link href="/settings" className="text-brand">Settings</Link>.</> },
   { q: 'Which games and consoles are supported?', a: <>Any game you and your opponent can both play. The list includes Call of Duty, Halo Infinite, EA SPORTS FC, NBA 2K, Madden NFL, Rocket League and Fortnite. {APP_NAME} isn&apos;t affiliated with Xbox or any publisher.</> },
@@ -30,6 +30,9 @@ export default function Help() {
         <p className="mt-1 text-sm text-muted">
           Email <a className="font-semibold text-brand" href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`${APP_NAME} support`)}`}>{SUPPORT_EMAIL}</a>.
           Include your gamertag and, for a match, the match link. We usually reply within 1–2 days.
+        </p>
+        <p className="mt-2 text-sm text-muted">
+          Want a faster answer or someone to play? <a className="font-semibold text-brand" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Join the {APP_NAME} Discord</a> and ask in #get-help.
         </p>
       </section>
 

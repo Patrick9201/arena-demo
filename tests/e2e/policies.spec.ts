@@ -26,6 +26,8 @@ test('help page shows support contact and answers FAQs @mobile', async ({ page }
   await expect(page).toHaveURL(/\/help$/);
   await expect(page.getByRole('heading', { name: 'Contact support' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: SUPPORT }).first()).toHaveAttribute('href', new RegExp(`^mailto:${SUPPORT}`));
+  await expect(page.getByRole('main').getByRole('link', { name: /Discord/ })).toHaveAttribute('href', /^https:\/\/discord\.gg\//);
+  await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Discord', exact: true })).toHaveAttribute('href', /^https:\/\/discord\.gg\//);
 
   const answer = page.getByText('This demo uses play credits only');
   await expect(answer).toBeHidden();
