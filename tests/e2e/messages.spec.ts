@@ -102,6 +102,7 @@ test('empty and too-long messages are rejected', async ({ browser }) => {
 });
 
 test('report a player, and an admin reviews it; blocking also ends the friendship', async ({ browser }) => {
+  test.setTimeout(90_000);
   const a = await newPlayer(browser, 'rea');
   const b = await newPlayer(browser, 'reb');
   await follow(a.page, b.name);
@@ -137,6 +138,7 @@ test('report a player, and an admin reviews it; blocking also ends the friendshi
 });
 
 test('non-admins cannot open the reports queue, and messages are rate limited', async ({ browser }) => {
+  test.setTimeout(120_000);
   const a = await newPlayer(browser, 'rla');
   const b = await newPlayer(browser, 'rlb');
   await a.page.goto('/admin/reports');

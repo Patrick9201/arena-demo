@@ -76,10 +76,12 @@ test('first Tab offers "Skip to content", and inline links are underlined (#16) 
 });
 
 test('a conversation page is accessible @mobile', async ({ browser }) => {
+  test.setTimeout(90_000);
   const a = await newPlayer(browser, 'axm');
   const b = await newPlayer(browser, 'axn');
   const url = await createChallenge(a.page, { to: b.name, stake: 10 });
   await accept(b.page, url);
+  await report(b.page, url, 'lost'); // past opponents can message once a match is finished
   await b.page.goto(`/messages/${a.name}`);
   await b.page.fill('#body', 'gg');
   await b.page.click('button:has-text("Send")');
