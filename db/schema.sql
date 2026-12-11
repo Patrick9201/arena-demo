@@ -131,6 +131,7 @@ create table if not exists beta_invites (
   created_at timestamptz not null default now(),
   used_by uuid unique references users(id) on delete set null,
   used_at timestamptz
+);
 
 -- Direct messages between players. Only friends (mutual follows) and past opponents can message.
 create table if not exists messages (
