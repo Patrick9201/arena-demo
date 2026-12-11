@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
-import { getProfile, history, isFollowing } from '@/lib/queries';
+import { getProfile, headToHead, history, isFollowing, topRivals } from '@/lib/queries';
 import { toggleFollow } from '@/lib/actions';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
@@ -10,7 +10,12 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   if (!p) notFound();
   const me = await currentUser();
   const isMe = me?.id === p.id;
-  const [following, matches] = await Promise.all([me && !isMe ? isFollowing(me.id, p.id) : false, history(p.id)]);
+  const [following, matches, rivals, vsMe] = await Promise.all([
+    me && !isMe ? isFollowing(me.id, p.id) : false,
+    history(p.id),
+    topRivals(p.id),
+    me && !isMe ? headToHead(me.id, p.id) : null,
+  ]);
   const showMoney = isMe || p.show_amounts;
   const total = p.wins + p.losses;
   const path = `/u/${encodeURIComponent(p.username)}`;
@@ -58,6 +63,30 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
           </p>
         )}
       </div>
+
+      {vsMe && vsMe.total > 0 && (
+        <p className="card text-center text-sm" data-testid="vs-me">
+          You vs {p.username}: <b className={vsMe.aWins >= vsMe.bWins ? 'text-brand' : 'text-red-300'}>{vsMe.aWins}-{vsMe.bWins}</b>
+          {vsMe.aWins < vsMe.bWins && ' · time to run it back'}
+        </p>
+      )}
+
+      {rivals.length > 0 && (
+        <section data-testid="top-rivals">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Top rivals</h2>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {rivals.map((r) => (
+              <div key={r.username} className="card flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <Link href={`/u/${encodeURIComponent(r.username)}`} className="block truncate font-semibold hover:text-brand">{r.username}</Link>
+                  <p className="text-xs text-muted">{r.wins}-{r.losses} in {r.wins + r.losses} meetings</p>
+                </div>
+                {isMe && <Link href={`/challenges/new?to=${encodeURIComponent(r.username)}`} className="btn-ghost shrink-0 px-3 py-1 text-xs">Rematch</Link>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Match history</h2>

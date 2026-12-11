@@ -184,3 +184,36 @@ export async function isNewPlayer(userId: string) {
     where (creator_id = ${userId} or opponent_id = ${userId}) and status in ('accepted','disputed','settled')`;
   return r.n === 0;
 }
+
+/* ---------- Rivalries ----------
+ * Head-to-head is counted player vs player over settled matches. When team matches land,
+ * point these two functions at the participants table: a "meeting" is any settled match
+ * where the two players were on opposite sides, and the winner is whichever side won. */
+
+export type HeadToHead = { aWins: number; bWins: number; total: number; streakName: string | null; streak: number };
+
+export async function headToHead(a: string, b: string): Promise<HeadToHead> {
+  const rows = await sql<{ winner_id: string }[]>`
+    select winner_id from challenges
+    where status = 'settled' and ((creator_id = ${a} and opponent_id = ${b}) or (creator_id = ${b} and opponent_id = ${a}))
+    order by settled_at desc`;
+  const aWins = rows.filter((r) => r.winner_id === a).length;
+  let streak = 0;
+  for (const r of rows) { if (r.winner_id === rows[0].winner_id) streak++; else break; }
+  return { aWins, bWins: rows.length - aWins, total: rows.length, streakName: rows[0]?.winner_id ?? null, streak };
+}
+
+export type Rival = { username: string; wins: number; losses: number; last_at: Date };
+
+/** The opponents a player has met most, with the player's record against each. */
+export async function topRivals(userId: string, limit = 3) {
+  return sql<Rival[]>`
+    select u.username,
+      count(*) filter (where c.winner_id = ${userId})::int as wins,
+      count(*) filter (where c.winner_id <> ${userId})::int as losses,
+      max(c.settled_at) as last_at
+    from challenges c
+    join users u on u.id = case when c.creator_id = ${userId} then c.opponent_id else c.creator_id end
+    where c.status = 'settled' and (c.creator_id = ${userId} or c.opponent_id = ${userId})
+    group by u.username order by count(*) desc, max(c.settled_at) desc limit ${limit}`;
+}

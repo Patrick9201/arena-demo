@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser, isAdmin } from '@/lib/auth';
-import { getChallenge, proofsFor } from '@/lib/queries';
+import { getChallenge, headToHead, proofsFor } from '@/lib/queries';
+import Rivalry from '@/components/Rivalry';
 import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
@@ -46,6 +47,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const canSeeProof = isPlayer || isAdmin(me);
   const proofs = canSeeProof && c.status !== 'open' ? await proofsFor(c.id) : [];
   const myProofs = proofs.filter((p) => p.user_id === me?.id).length;
+  const h2h = c.opponent_id && c.status !== 'cancelled' ? await headToHead(c.creator_id, c.opponent_id) : null;
   const canAddProof = isPlayer && (c.status === 'accepted' || c.status === 'disputed') && myProofs < PROOF_MAX_PER_PLAYER;
 
   return (
@@ -71,6 +73,16 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           <p className="text-sm text-muted">Final</p>
           <p className="mt-1 text-2xl font-black text-brand">{c.winner_name} wins {payout} cr</p>
         </div>
+      )}
+      {h2h && c.opponent_name && (
+        <Rivalry
+          h={h2h}
+          a={{ id: c.creator_id, name: c.creator_name }}
+          b={{ id: c.opponent_id!, name: c.opponent_name }}
+          challengeId={c.id}
+          credits={c.stake}
+          canRematch={c.status === 'settled' && isPlayer}
+        />
       )}
       {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and stakes were returned.</div>}
       {c.status === 'disputed' && (
