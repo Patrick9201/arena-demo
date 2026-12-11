@@ -8,7 +8,7 @@ async function joinQueue(page: import('@playwright/test').Page, streamer: string
   await page.selectOption('#game', 'Call of Duty');
   await page.fill('#mode', 'Search and Destroy');
   await page.fill('#stake', String(stake));
-  await page.click('button:has-text("Lock stake")');
+  await page.click('button:has-text("Lock in entry")');
   await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/);
 }
 
@@ -65,11 +65,11 @@ test('a streamer without enough credits gets a clear error, not a crash', async 
   await s.page.goto('/challenges/new');
   await s.page.selectOption('#game', 'Halo Infinite');
   await s.page.fill('#stake', '500');
-  await s.page.click('button:has-text("Lock stake")');
+  await s.page.click('button:has-text("Lock in entry")');
   await s.page.goto('/challenges/new');
   await s.page.selectOption('#game', 'Halo Infinite');
   await s.page.fill('#stake', '500');
-  await s.page.click('button:has-text("Lock stake")');
+  await s.page.click('button:has-text("Lock in entry")');
   await expect(s.page).toHaveURL(/\/c\//);
   await s.page.goto(`/q/${s.name}`);
   await s.page.getByRole('button', { name: 'Play' }).click();
