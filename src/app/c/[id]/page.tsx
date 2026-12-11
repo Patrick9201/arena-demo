@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { currentUser, isAdmin } from '@/lib/auth';
 import { getChallenge, headToHead, proofsFor } from '@/lib/queries';
 import Rivalry from '@/components/Rivalry';
+import KnowYourOpponent from '@/components/KnowYourOpponent';
+import { trustFor } from '@/lib/badges';
 import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
@@ -48,6 +50,8 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const proofs = canSeeProof && c.status !== 'open' ? await proofsFor(c.id) : [];
   const myProofs = proofs.filter((p) => p.user_id === me?.id).length;
   const h2h = c.opponent_id && c.status !== 'cancelled' ? await headToHead(c.creator_id, c.opponent_id) : null;
+  const sideIds = [c.creator_id, c.opponent_id ?? c.invited_id].filter((x): x is string => !!x);
+  const trust = await trustFor(sideIds);
   const canAddProof = isPlayer && (c.status === 'accepted' || c.status === 'disputed') && myProofs < PROOF_MAX_PER_PLAYER;
 
   return (
@@ -66,6 +70,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>
+      <KnowYourOpponent players={sideIds.map((x) => trust.get(x)).filter((t) => !!t)} />
       <MatchSteps c={c} viewerId={me?.id ?? null} />
 
       {c.status === 'settled' && (

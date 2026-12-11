@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
 import { getProfile, headToHead, history, isFollowing, topRivals } from '@/lib/queries';
 import { toggleFollow } from '@/lib/actions';
+import { trustFor } from '@/lib/badges';
+import Badges from '@/components/Badges';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -10,12 +12,14 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   if (!p) notFound();
   const me = await currentUser();
   const isMe = me?.id === p.id;
-  const [following, matches, rivals, vsMe] = await Promise.all([
+  const [following, matches, rivals, vsMe, trust] = await Promise.all([
     me && !isMe ? isFollowing(me.id, p.id) : false,
     history(p.id),
     topRivals(p.id),
     me && !isMe ? headToHead(me.id, p.id) : null,
+    trustFor([p.id]),
   ]);
+  const t = trust.get(p.id);
   const showMoney = isMe || p.show_amounts;
   const total = p.wins + p.losses;
   const path = `/u/${encodeURIComponent(p.username)}`;
@@ -26,6 +30,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-3xl font-black">{p.username}</h1>
+            {t && <div className="mt-1"><Badges t={t} /></div>}
             {p.bio && <p className="mt-1 text-sm text-muted">{p.bio}</p>}
             <p className="mt-2 text-sm">
               <Link href={`${path}/followers`} className="hover:text-brand"><b>{p.followers}</b> <span className="text-muted">followers</span></Link>
