@@ -14,7 +14,7 @@ export async function meetings(a: string, b: string, limit = 50) {
 }
 
 export async function userByName(name: string) {
-  const [u] = await sql<{ id: string; username: string }[]>`select id, username from users where lower(username) = lower(${name})`;
+  const [u] = await sql<{ id: string; username: string; show_amounts: boolean }[]>`select id, username, show_amounts from users where lower(username) = lower(${name})`;
   return u ?? null;
 }
 

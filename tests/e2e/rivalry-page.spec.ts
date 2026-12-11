@@ -29,6 +29,11 @@ test('each rivalry has its own shareable page with every meeting @mobile', async
   const v = await (await browser.newContext()).newPage();
   await v.goto(`/r/${a.name}/${b.name}`);
   await expect(v.getByRole('link', { name: 'Start your own rivalry' })).toBeVisible();
+  // Amounts are hidden from visitors unless both players share them; the players still see them.
+  await expect(v.getByTestId('meetings').locator('li').first()).toBeVisible();
+  await expect(v.getByTestId('meetings')).not.toContainText(' cr');
+  await a.page.goto(`/r/${a.name}/${b.name}`);
+  await expect(a.page.getByTestId('meetings').locator('li').first()).toContainText('10 cr');
 });
 
 test('rivalry page handles no matches, same player twice and unknown players', async ({ browser }) => {

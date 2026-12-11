@@ -24,7 +24,14 @@ function Side({ u, wins, lead, t }: { u: { id: string; username: string }; wins:
 
 async function load(params: Props['params']) {
   const { a, b } = await params;
-  const [ua, ub] = await Promise.all([userByName(decodeURIComponent(a)), userByName(decodeURIComponent(b))]);
+  let na: string, nb: string;
+  try {
+    na = decodeURIComponent(a);
+    nb = decodeURIComponent(b);
+  } catch {
+    return null; // malformed percent-encoding, e.g. /r/%E0%A4%A/x
+  }
+  const [ua, ub] = await Promise.all([userByName(na), userByName(nb)]);
   if (!ua || !ub || ua.id === ub.id) return null;
   return { ua, ub };
 }
@@ -44,6 +51,8 @@ export default async function RivalryPage({ params }: Props) {
   const { ua, ub } = r;
   const [h, list, trust, me] = await Promise.all([headToHead(ua.id, ub.id), meetings(ua.id, ub.id), trustFor([ua.id, ub.id]), currentUser()]);
   const side = me?.id === ua.id ? ua : me?.id === ub.id ? ub : null;
+  // Credit amounts follow each player's "show amounts" setting: visible to the two players, or to everyone only if both share them.
+  const showAmounts = !!side || (ua.show_amounts && ub.show_amounts);
   const other = side ? (side.id === ua.id ? ub : ua) : null;
   const leader = h.aWins === h.bWins ? null : h.aWins > h.bWins ? ua.username : ub.username;
   const streakName = h.streakName === ua.id ? ua.username : h.streakName === ub.id ? ub.username : null;
@@ -90,7 +99,7 @@ export default async function RivalryPage({ params }: Props) {
                       <span className="block truncate font-semibold"><span className="text-brand">{winner}</span> won</span>
                       <span className="block text-xs text-muted">{m.game}{m.mode ? ` · ${m.mode}` : ''} · {new Date(m.settled_at).toLocaleDateString()}</span>
                     </span>
-                    <span className="shrink-0 text-sm text-muted">{m.stake} cr</span>
+                    {showAmounts && <span className="shrink-0 text-sm text-muted">{m.stake} cr</span>}
                   </Link>
                 </li>
               );
