@@ -32,8 +32,8 @@ export default function Terms() {
       <h2>3. Challenges and credits</h2>
       <ul>
         <li>New accounts get {SIGNUP_CREDITS.toLocaleString()} free credits. Invite rewards are paid as described on the invite page.</li>
-        <li>When you create or accept a challenge, your stake (up to {MAX_STAKE} credits) is held until the match is settled or cancelled.</li>
-        <li>The winner receives both stakes minus a {RAKE_PERCENT}% demo fee, which is removed from play.</li>
+        <li>When you create or accept a challenge, your entry (up to {MAX_STAKE} credits) is held until the match is settled or cancelled.</li>
+        <li>The winner receives both entries minus a {RAKE_PERCENT}% demo fee, which is removed from play.</li>
         <li>Results are settled by the players&apos; reports, or by a moderator under the <Link href="/dispute-rules" className="text-brand">dispute rules</Link>.</li>
         <li>Every credit movement is recorded in your wallet history.</li>
       </ul>
