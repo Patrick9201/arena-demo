@@ -72,3 +72,17 @@ test('double is capped at the max and hidden when it would not change anything',
   await expect(a.page.getByRole('button', { name: /Run it back · 500 cr/ })).toBeVisible();
   await expect(a.page.getByRole('button', { name: /Double the credits/ })).toHaveCount(0);
 });
+
+test('rematch without enough credits lands on a prefilled form with a clear error @mobile', async ({ browser }) => {
+  const a = await newPlayer(browser, 'ea');
+  const b = await newPlayer(browser, 'eb');
+  const url = await createChallenge(a.page, { to: b.name, stake: 500 });
+  await playMatch(a, b, url);
+  // b is down to 500 after losing; locking another 500 elsewhere leaves 0.
+  await createChallenge(b.page, { stake: 500 });
+  await b.page.goto(url);
+  await b.page.click('button:has-text("Run it back")');
+  await b.page.waitForURL(/\/challenges\/new/);
+  await expect(b.page.getByText('Not enough credits for that stake.')).toBeVisible();
+  await expect(b.page.locator('#to')).toHaveValue(a.name);
+});
