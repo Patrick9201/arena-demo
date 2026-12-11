@@ -69,4 +69,4 @@ body:has(.landing:not([style*="display: none"])) > main { max-width: none; paddi
 }
 
 /* Links inside text must not rely on color alone (WCAG 1.4.1). */
-main p a { text-decoration: underline; text-underline-offset: 2px; }
+main p a, main li a.text-brand { text-decoration: underline; text-underline-offset: 2px; }
