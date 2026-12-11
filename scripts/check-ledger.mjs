@@ -35,6 +35,9 @@ const checks = [
     where u.referred_by is not null and l.challenge_id in (
       select id from challenges where u.id in (creator_id, opponent_id))
     group by u.id having count(*) > 1`],
+  ['Proof screenshots come only from the two players', sql`
+    select p.id from proofs p join challenges c on c.id = p.challenge_id
+    where p.user_id <> c.creator_id and p.user_id is distinct from c.opponent_id`],
   ['Only invited players received a referral flag', sql`
     select username from users where referral_paid and referred_by is null`],
 ];

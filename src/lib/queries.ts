@@ -130,3 +130,34 @@ export async function ledgerFor(userId: string) {
 export async function searchUsers(q: string) {
   return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} order by username limit 20`;
 }
+
+export type ProofRow = { id: string; user_id: string; username: string; bytes: number; created_at: Date };
+
+/** Proof metadata for a match (never the image bytes). */
+export async function proofsFor(challengeId: string) {
+  return sql<ProofRow[]>`
+    select p.id, p.user_id, u.username, p.bytes, p.created_at
+    from proofs p join users u on u.id = p.user_id
+    where p.challenge_id = ${challengeId} order by p.created_at`;
+}
+
+/** Proof metadata for many matches at once, grouped by match. */
+export async function proofsForMany(challengeIds: string[]) {
+  const out = new Map<string, ProofRow[]>();
+  if (!challengeIds.length) return out;
+  const rows = await sql<(ProofRow & { challenge_id: string })[]>`
+    select p.id, p.challenge_id, p.user_id, u.username, p.bytes, p.created_at
+    from proofs p join users u on u.id = p.user_id
+    where p.challenge_id = any(${challengeIds}::uuid[]) order by p.created_at`;
+  for (const r of rows) out.set(r.challenge_id, [...(out.get(r.challenge_id) ?? []), r]);
+  return out;
+}
+
+/** One proof image, with the two players so the caller can check access. */
+export async function getProofImage(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const rows = await sql<{ mime: string; data: Buffer; creator_id: string; opponent_id: string | null }[]>`
+    select p.mime, p.data, c.creator_id, c.opponent_id
+    from proofs p join challenges c on c.id = p.challenge_id where p.id = ${id}`;
+  return rows[0] ?? null;
+}

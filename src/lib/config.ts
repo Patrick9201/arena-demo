@@ -16,3 +16,5 @@ export const ADMIN_USERNAMES = (process.env.ADMIN_USERNAMES || '')
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
+export const PROOF_MAX_BYTES = 3 * 1024 * 1024;
+export const PROOF_MAX_PER_PLAYER = 3;

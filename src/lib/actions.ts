@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
-import { GAMES, MAX_STAKE, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
+import { GAMES, MAX_STAKE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -242,4 +242,39 @@ export async function resolveDispute(form: FormData) {
   });
   revalidatePath('/admin');
   redirect('/admin');
+}
+
+/* ---------- Match proof ---------- */
+
+/** Detect the real image type from the file's first bytes; never trust the browser's label. */
+function imageType(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.length > 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+export async function uploadProof(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const file = form.get('proof');
+  const self = `/c/${id}`;
+  if (!(file instanceof File) || file.size === 0) back(self, 'Choose a screenshot to upload.');
+  if (file.size > PROOF_MAX_BYTES) back(self, 'That image is too big. Keep it under 3 MB.');
+  const buf = Buffer.from(await file.arrayBuffer());
+  const mime = imageType(buf);
+  if (!mime) back(self, 'Proof must be a JPG, PNG or WebP image.');
+
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select creator_id, opponent_id, status from challenges where id = ${id} for update`;
+    if (!c || (c.creator_id !== me.id && c.opponent_id !== me.id)) return 'Only the two players can add proof.';
+    if (c.status !== 'accepted' && c.status !== 'disputed') return 'Proof can only be added while the result is open.';
+    const [{ n }] = await tx`select count(*)::int as n from proofs where challenge_id = ${id} and user_id = ${me.id}`;
+    if (n >= PROOF_MAX_PER_PLAYER) return `You can add up to ${PROOF_MAX_PER_PLAYER} screenshots per match.`;
+    await tx`insert into proofs (challenge_id, user_id, mime, bytes, data) values (${id}, ${me.id}, ${mime}, ${buf.length}, ${buf})`;
+    return null;
+  });
+  if (err) back(self, err);
+  revalidatePath(self);
+  redirect(self);
 }

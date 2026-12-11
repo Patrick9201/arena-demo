@@ -37,6 +37,9 @@ npm run dev                  # http://localhost:3000
 - Creating a challenge locks your stake. Accepting locks the opponent's stake.
 - Each player reports "I won" or "I lost". "I lost" settles immediately. Two matching reports settle;
   two "I won" reports go to the admin dispute queue, where the admin picks the winner or voids and refunds.
+- Players can attach up to 3 scoreboard screenshots per match as proof. Only the two players and admins
+  can see them, and admins see them on the dispute card. See `docs/result-verification.md` for the plan
+  to verify results automatically.
 - Winner gets the pot minus a 10% fee (simulated, to show the economics).
 - A friend who signs up with your link follows you (and you them). When they finish their first match,
   you both get 100 credits.
@@ -51,7 +54,7 @@ Three layers, cheapest first:
 
 | Layer | What it does | When it runs | Cost |
 | --- | --- | --- | --- |
-| Test suite (`npm run qa`) | 22 browser tests on desktop and phone sizes: accounts, follows, privacy, challenges, cancels, guards, a two-player race, disputes, admin, referrals. Then the money-integrity checker. | Every push and pull request (`.github/workflows/qa.yml`) | Free |
+| Test suite (`npm run qa`) | 26 browser tests on desktop and phone sizes: accounts, follows, privacy, challenges, cancels, guards, a two-player race, disputes, admin, referrals, proof screenshots. Then the money-integrity checker. | Every push and pull request (`.github/workflows/qa.yml`) | Free |
 | Money-integrity checker (`npm run qa:ledger`) | 9 SQL checks that every balance equals its ledger and every pot pays out to the credit | After every test run, and nightly against production | Free |
 | Nightly live check | Smoke-tests the live site and checks the production ledger | 4 AM Eastern. Turn on by setting repo variable `ENABLE_NIGHTLY=true` and secrets `PROD_URL`, `PROD_DATABASE_URL` (optional `QA_USER`, `QA_PASS`) | Free |
 | Claude QA agent | Reads a pull request, writes tests for new or changed workflows, runs everything, pushes the tests | Only when you add the `qa-agent` label to a PR (uses Haiku, max 30 turns) | API tokens; needs `ANTHROPIC_API_KEY` secret and the Claude GitHub App |
