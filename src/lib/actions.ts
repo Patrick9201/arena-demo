@@ -8,7 +8,7 @@ import { suggestWinner, suggestWinnerSafely } from './ai';
 import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
-import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_STAKE, SIGNUP_CREDITS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -230,10 +230,17 @@ async function settle(tx: TransactionSql, c: ChallengeLite, winnerCaptainId: str
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${r.user_id}, ${c.id}, ${each}, 'payout')`;
   }
 
-  // Referral reward: paid to both sides once the referred player finishes a first match.
+  // Referral reward: paid to both sides once the referred player finishes a first real match.
+  // Anti-farming: the match needs a stake of at least REFERRAL_MIN_STAKE, and an inviter earns at most
+  // REFERRAL_MAX_PER_DAY rewards in 24 hours. A match that doesn't qualify leaves the reward waiting.
   for (const { user_id: pid } of roster) {
+    if (c.stake < REFERRAL_MIN_STAKE) break;
     const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
-    if (p?.referred_by && !p.referral_paid) {
+    if (!p?.referred_by || p.referral_paid) continue;
+    const [{ n }] = await tx`select count(*)::int as n from users
+      where referred_by = ${p.referred_by} and referral_paid
+        and id in (select user_id from ledger where kind = 'referral_bonus' and created_at > now() - interval '24 hours')`;
+    if (n < REFERRAL_MAX_PER_DAY) {
       await tx`update users set referral_paid = true, balance = balance + ${REFERRAL_CREDITS} where id = ${p.id}`;
       await tx`update users set balance = balance + ${REFERRAL_CREDITS} where id = ${p.referred_by}`;
       await tx`insert into ledger (user_id, challenge_id, amount, kind) values

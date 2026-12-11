@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser, isAdmin } from '@/lib/auth';
-import { getChallenge, headToHead, proofsFor, rosterFor } from '@/lib/queries';
+import { amountsHidden, getChallenge, headToHead, proofsFor, rosterFor } from '@/lib/queries';
 import Rivalry from '@/components/Rivalry';
 import KnowYourOpponent from '@/components/KnowYourOpponent';
 import { trustFor } from '@/lib/badges';
@@ -62,6 +62,8 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const h2h = c.opponent_id && c.status !== 'cancelled' ? await headToHead(c.creator_id, c.opponent_id) : null;
   const sideIds = [c.creator_id, c.opponent_id ?? c.invited_id].filter((x): x is string => !!x);
   const trust = await trustFor(sideIds);
+  // Respect "Show amounts": outsiders don't see the credits once a match is under way.
+  const hideAmounts = !isPlayer && !isAdmin(me) && c.status !== 'open' && (await amountsHidden(c.id));
   const canAddProof = isPlayer && (c.status === 'accepted' || c.status === 'disputed') && myProofs < PROOF_MAX_PER_PLAYER;
 
   return (
@@ -72,7 +74,9 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         <div className="flex items-center justify-between text-xs text-muted">
           <span>{c.game}{c.mode ? ` · ${c.mode}` : ''}</span>
           <span>
-            {team ? `${c.team_size}v${c.team_size} · ${c.stake} cr per player · each winner gets ${payout} cr` : `Stake ${c.stake} cr each · winner gets ${payout} cr`}
+            {hideAmounts
+              ? `${team ? `${c.team_size}v${c.team_size} · ` : ''}Amounts hidden`
+              : team ? `${c.team_size}v${c.team_size} · ${c.stake} cr per player · each winner gets ${payout} cr` : `Stake ${c.stake} cr each · winner gets ${payout} cr`}
           </span>
         </div>
         {team ? (
@@ -104,7 +108,9 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         <div className="card border-brand/50 text-center">
           <p className="text-sm text-muted">Final</p>
           <p className="mt-1 text-2xl font-black text-brand">
-            {team ? `Team ${c.winning_team} wins · ${payout} cr each` : `${c.winner_name} wins ${payout} cr`}
+            {team
+              ? `Team ${c.winning_team} wins${hideAmounts ? '' : ` · ${payout} cr each`}`
+              : `${c.winner_name} wins${hideAmounts ? '' : ` ${payout} cr`}`}
           </p>
         </div>
       )}
