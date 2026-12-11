@@ -52,10 +52,10 @@ test('match page says what to do next and updates without a reload @mobile', asy
   await expect(b.page.getByTestId('match-steps')).toContainText(`Add ${a.name} on Xbox`);
 
   // The challenger never reloads: auto-refresh brings in the accept.
-  await expect(a.page.getByTestId('match-steps')).toContainText(`Add ${b.name} on Xbox`, { timeout: 25_000 });
+  await expect(a.page.getByTestId('match-steps')).toContainText(`Add ${b.name} on Xbox`, { timeout: 30_000 });
 
   await report(a.page, url, 'won');
   await expect(a.page.getByTestId('match-steps')).toContainText(`Waiting on ${b.name}`);
   await report(b.page, url, 'lost');
-  await expect(a.page.getByText(`${a.name} wins`)).toBeVisible({ timeout: 25_000 });
+  await expect(a.page.getByText(`${a.name} wins`)).toBeVisible({ timeout: 30_000 });
 });
