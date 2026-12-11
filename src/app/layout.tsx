@@ -4,6 +4,8 @@ import { Geist } from 'next/font/google';
 import './globals.css';
 import Nav from '@/components/Nav';
 import { APP_NAME } from '@/lib/config';
+import { POLICY_LINKS } from '@/components/PolicyPage';
+import Link from 'next/link';
 
 const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 
@@ -21,6 +23,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={<div className="h-14 border-b border-line" />}><Nav /></Suspense>
         <main className="mx-auto w-full max-w-3xl px-4 pb-24 pt-6"><Suspense fallback={<p className="text-muted">Loading…</p>}>{children}</Suspense></main>
         <footer className="mx-auto max-w-3xl px-4 pb-8 text-center text-xs text-muted">
+          <nav aria-label="Policies" className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
+            {POLICY_LINKS.map((l) => <Link key={l.href} href={l.href} className="hover:text-white">{l.label}</Link>)}
+          </nav>
           Demo build. Play credits only, no real money, no cash value. 18+.
         </footer>
       </body>
