@@ -96,7 +96,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
               <div key={r.username} className="card flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <Link href={`/u/${encodeURIComponent(r.username)}`} className="block truncate font-semibold hover:text-brand">{r.username}</Link>
-                  <p className="text-xs text-muted">{r.wins}-{r.losses} in {r.wins + r.losses} meetings</p>
+                  <Link href={`/r/${encodeURIComponent(p.username)}/${encodeURIComponent(r.username)}`} className="text-xs text-muted underline underline-offset-4 hover:text-white">{r.wins}-{r.losses} in {r.wins + r.losses} meetings</Link>
                 </div>
                 {isMe && <Link href={`/challenges/new?to=${encodeURIComponent(r.username)}`} className="btn-ghost shrink-0 px-3 py-1 text-xs">Rematch</Link>}
               </div>

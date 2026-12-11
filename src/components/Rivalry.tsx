@@ -59,7 +59,12 @@ export default function Rivalry({ h, a, b, challengeId, credits, canRematch }: P
             )}
           </>
         )}
-        {h.total > 0 && <CopyLink path={`/c/${challengeId}`} label="Share rivalry" text={shareText} />}
+        {h.total > 0 && (
+          <>
+            <Link href={`/r/${encodeURIComponent(a.name)}/${encodeURIComponent(b.name)}`} className="btn-ghost">Full rivalry</Link>
+            <CopyLink path={`/r/${encodeURIComponent(a.name)}/${encodeURIComponent(b.name)}`} label="Share rivalry" text={shareText} />
+          </>
+        )}
       </div>
     </section>
   );

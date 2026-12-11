@@ -60,6 +60,7 @@ test('match pages with rivalry, badges and next steps are accessible @mobile', a
   await report(b.page, url, 'lost');
   await scan(a.page, url);
   await scan(a.page, `/u/${a.name}`);
+  await scan(a.page, `/r/${a.name}/${b.name}`);
 });
 
 test('first Tab offers "Skip to content", and inline links are underlined (#16) @mobile', async ({ page }) => {
