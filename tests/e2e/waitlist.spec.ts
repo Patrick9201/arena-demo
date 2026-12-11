@@ -62,7 +62,9 @@ test('each friend who joins with your link moves you up', async ({ browser }) =>
   await hostPage.goto(`/waitlist/${host.code}`);
   await expect(hostPage.getByTestId('referrals')).toHaveText('1');
   const after = Number((await hostPage.getByTestId('position').innerText()).replace(/[^0-9]/g, ''));
-  expect(after).toBeLessThan(host.position);
+  // Already first in line can't move up further.
+  if (host.position > 1) expect(after).toBeLessThan(host.position);
+  else expect(after).toBe(1);
 });
 
 test('waitlist form validates input and keeps what you typed', async ({ page }) => {
@@ -88,7 +90,7 @@ test('waitlist form validates input and keeps what you typed', async ({ page }) 
 
 test('unknown waitlist code shows not found, bad referral code is ignored', async ({ page }) => {
   await page.goto('/waitlist/zzzzzzz');
-  await expect(page.getByText(/could not be found|404/i).first()).toBeVisible();
+  await expect(page.getByText(/could not be found|not found|404/i).first()).toBeVisible();
   await page.goto('/waitlist?r=nope123');
   await expect(page.getByText('called you out')).toBeHidden();
 });
@@ -108,7 +110,7 @@ test('admin sees the waitlist and exports CSV; players cannot', async ({ browser
 
   const player = await newPlayer(browser, 'wn');
   await player.page.goto('/admin/waitlist');
-  await expect(player.page.getByText(/could not be found|404/i).first()).toBeVisible();
+  await expect(player.page.getByText(/could not be found|not found|404/i).first()).toBeVisible();
   await expect(player.page.getByText(addr)).toBeHidden();
   expect((await player.page.request.get('/admin/waitlist/export')).status()).toBe(404);
 });

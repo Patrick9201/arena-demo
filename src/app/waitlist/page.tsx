@@ -15,6 +15,7 @@ export const metadata: Metadata = {
     description: 'Challenge anyone 1v1 in the games you already play. Join the waitlist for early access.',
     type: 'website',
   },
+  twitter: { card: 'summary_large_image', site: '@PlayRematchr', title: 'Rematchr – fair fights, paid fast' },
 };
 
 const STEPS = [
@@ -115,7 +116,7 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
         <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(([n, t, d]) => (
             <li key={n} className="group rounded-xl border border-white/10 bg-[var(--char-2)] p-6 transition hover:border-[#C6F432]/60">
-              <span className="display text-4xl font-bold text-white/15 transition group-hover:text-[#C6F432]">{n}</span>
+              <span aria-hidden="true" className="display text-4xl font-bold text-white/45 transition group-hover:text-[#C6F432]">{n}</span>
               <h3 className="display mt-3 text-2xl font-semibold">{t}</h3>
               <p className="mt-2 text-sm leading-relaxed text-white/65">{d}</p>
             </li>

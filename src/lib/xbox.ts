@@ -17,7 +17,7 @@ const XERR: Record<string, string> = {
   '2148916235': "Xbox isn't available in that account's country.",
   '2148916236': 'That Xbox account needs adult verification first.',
   '2148916237': 'That Xbox account needs adult verification first.',
-  '2148916238': 'That is a child Xbox account. Arena is for players 18 and older.',
+  '2148916238': 'That is a child Xbox account. Rematchr is for players 18 and older.',
 };
 
 export function authorizeUrl(redirectUri: string, state: string) {

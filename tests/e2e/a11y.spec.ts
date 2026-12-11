@@ -1,0 +1,51 @@
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { newPlayer } from '../helpers';
+
+// Accessibility: fails on any serious or critical WCAG 2.1 AA problem
+// (contrast, missing labels or alt text, keyboard traps, bad ARIA).
+async function scan(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+  const r = await new AxeBuilder({ page }).exclude('[aria-hidden="true"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const bad = r.violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${path}: ${v.id} (${v.impact}) ${v.help} -> ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+  expect(bad, bad.join('\n')).toEqual([]);
+}
+
+test('public pages are accessible @mobile', async ({ page }) => {
+  for (const p of ['/waitlist', '/login', '/signup', '/leaderboard']) await scan(page, p);
+});
+
+test('player pages are accessible @mobile', async ({ browser }) => {
+  const { page, name } = await newPlayer(browser, 'ax');
+  for (const p of ['/', '/challenges', '/challenges/new', `/u/${name}`, '/wallet', '/invite', '/settings', '/players'])
+    await scan(page, p);
+});
+
+test('keyboard alone can sign up and open a challenge form', async ({ page }) => {
+  await page.goto('/signup');
+  await page.waitForLoadState('networkidle');
+  await page.locator('#username').click();
+  await page.keyboard.type(`kb${Date.now().toString(36)}`.slice(0, 20));
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('password123');
+  // Tab to the age box and tick it, then to the button and press it.
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    const el = await page.evaluate(() => {
+      const a = document.activeElement as HTMLInputElement | null;
+      return a ? `${a.tagName}:${a.type || ''}:${a.name || ''}:${a.textContent?.trim() || ''}` : '';
+    });
+    if (el.startsWith('INPUT:checkbox')) await page.keyboard.press('Space');
+    if (el.startsWith('BUTTON') && /sign up/i.test(el)) { await page.keyboard.press('Enter'); break; }
+  }
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/challenges/new');
+  await page.waitForLoadState('networkidle');
+  await page.locator('body').click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press('Tab');
+  const focused = await page.evaluate(() => document.activeElement?.tagName);
+  expect(focused).not.toBe('BODY');
+});

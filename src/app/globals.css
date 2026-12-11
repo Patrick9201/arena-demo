@@ -66,3 +66,6 @@ body:has(.landing) > main { max-width: none; padding: 0; }
 @utility lp-ghost {
   @apply inline-flex items-center justify-center rounded-lg border border-white/20 px-5 py-3 font-semibold text-white transition hover:border-white/50 hover:bg-white/5;
 }
+
+/* Links inside text must not rely on color alone (WCAG 1.4.1). */
+main p a { text-decoration: underline; text-underline-offset: 2px; }
