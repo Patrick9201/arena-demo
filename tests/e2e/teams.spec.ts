@@ -3,7 +3,7 @@ import { newPlayer, createChallenge, joinTeam, report, balance, adminPage } from
 
 // Team matches: every player locks the same stake; the winning team splits the pot minus the fee.
 
-test('2v2: teams fill, captains report, both winners split the pot @mobile', async ({ browser }) => {
+test('2v2: teams fill, every player votes, both winners split the pot @mobile', async ({ browser }) => {
   const a1 = await newPlayer(browser, 'ta');
   const a2 = await newPlayer(browser, 'tb');
   const b1 = await newPlayer(browser, 'tc');
@@ -18,13 +18,16 @@ test('2v2: teams fill, captains report, both winners split the pot @mobile', asy
   await joinTeam(b2.page, url, 'B');
   for (const p of [a1, a2, b1, b2]) expect(await balance(p.page)).toBe(900);
 
-  // Teammates can't report; captains can.
-  await a2.page.goto(url);
-  await expect(a2.page.getByText('Your team captain reports the result.')).toBeVisible();
-  await expect(a2.page.getByRole('button', { name: 'I won' })).toHaveCount(0);
-
+  // Teammates vote too, not just captains.
+  await report(a2.page, url, 'won');
+  await expect(a2.page.getByText('You voted that your team won.')).toBeVisible();
+  await expect(a2.page.getByTestId('votes-A')).toContainText('1 of 2 voted');
   await report(a1.page, url, 'won');
+  // One loser saying "we lost" isn't a majority of a 2-player team, so nothing settles yet.
   await report(b1.page, url, 'lost');
+  await expect(b1.page.getByTestId('team-vote')).toBeVisible();
+  expect(await balance(a1.page)).toBe(900);
+  await report(b2.page, url, 'lost');
   await a2.page.goto(url);
   await expect(a2.page.getByText('Team A wins · 180 cr each')).toBeVisible();
   // Pot 400, fee 40, 360 split two ways.
@@ -36,6 +39,30 @@ test('2v2: teams fill, captains report, both winners split the pot @mobile', asy
   // Every player's record counts the match.
   await a2.page.goto(`/u/${a2.name}`);
   await expect(a2.page.getByText('Wins', { exact: true }).locator('..')).toContainText('1');
+});
+
+test('one player (or an alt) cannot throw a team match by voting "we lost" alone', async ({ browser }) => {
+  const a1 = await newPlayer(browser, 'tq');
+  const a2 = await newPlayer(browser, 'tr');
+  const b1 = await newPlayer(browser, 'ts');
+  const b2 = await newPlayer(browser, 'tt');
+  const url = await createChallenge(a1.page, { teamSize: 2, stake: 50 });
+  await joinTeam(b1.page, url, 'B');
+  await joinTeam(a2.page, url, 'A');
+  await joinTeam(b2.page, url, 'B');
+  // Team B's captain tries to hand the match to team A.
+  await report(b1.page, url, 'lost');
+  await report(a1.page, url, 'won');
+  await report(a2.page, url, 'won');
+  await b2.page.goto(url);
+  await expect(b2.page.getByTestId('team-vote')).toBeVisible();
+  await expect(b2.page.getByText(/Team A wins/)).toHaveCount(0);
+  expect(await balance(a1.page)).toBe(950);
+  // Their teammate says they won, so team B has no majority and the match waits. A change of vote counts.
+  await report(b2.page, url, 'won');
+  await report(b1.page, url, 'won');
+  await b1.page.goto(url);
+  await expect(b1.page.getByText('The players reported different winners.')).toBeVisible();
 });
 
 test('team match guards: full team, double join, leave refunds, cancel refunds everyone', async ({ browser }) => {
@@ -75,8 +102,7 @@ test('team dispute: admin picks the winning team, all its players are paid', asy
   await joinTeam(b1.page, url, 'B');
   await joinTeam(a2.page, url, 'A');
   await joinTeam(b2.page, url, 'B');
-  await report(a1.page, url, 'won');
-  await report(b1.page, url, 'won');
+  for (const p of [a1, a2, b1, b2]) await report(p.page, url, 'won');
   const admin = await adminPage(browser);
   await admin.goto('/admin');
   const card = admin.locator('.card', { hasText: `${a1.name} vs ${b1.name}` });

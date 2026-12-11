@@ -8,7 +8,8 @@ import { suggestWinner, suggestWinnerSafely } from './ai';
 import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
-import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_STAKE, SIGNUP_CREDITS } from './config';
+import { cleanCode, inviteOnly } from './beta';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -27,15 +28,26 @@ export async function signup(form: FormData) {
   const username = str(form, 'username');
   const password = str(form, 'password');
   const ref = str(form, 'ref');
-  const self = `/signup${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+  const invite = cleanCode(str(form, 'invite'));
+  const params = new URLSearchParams();
+  if (ref) params.set('ref', ref);
+  if (invite) params.set('invite', invite);
+  const self = `/signup${params.size ? `?${params}` : ''}`;
   if (!USERNAME_RE.test(username)) back(self, 'Gamertag must be 3 to 20 letters, numbers, spaces or underscores.');
   if (password.length < 8) back(self, 'Password must be at least 8 characters.');
   if (form.get('age') !== 'on') back(self, 'You must confirm you are 18 or older.');
 
   const taken = await sql`select 1 from users where lower(username) = lower(${username})`;
   if (taken.length) back(self, 'That gamertag is already taken.');
+  if (!invite && (await inviteOnly())) back(self, 'Rematchr is invite-only right now. Enter your invite code.');
+  if (invite) {
+    const [i] = await sql`select used_by from beta_invites where code = ${invite}`;
+    if (!i) back(self, 'That invite code is not valid.');
+    if (i.used_by) back(self, 'That invite code has already been used.');
+  }
 
   const hash = await bcrypt.hash(password, 10);
+  const CODE_TAKEN = 'invite-code-taken';
   const userId = await sql.begin(async (tx) => {
     const referrer = ref
       ? (await tx`select id from users where lower(username) = lower(${ref})`)[0]
@@ -44,12 +56,22 @@ export async function signup(form: FormData) {
       insert into users (username, password_hash, balance, referred_by)
       values (${username}, ${hash}, ${SIGNUP_CREDITS}, ${referrer?.id ?? null})
       returning id`;
+    if (invite) {
+      // Claim the code in the same transaction, so two people can't use one code.
+      const claimed = await tx`update beta_invites set used_by = ${u.id}, used_at = now()
+        where code = ${invite} and used_by is null returning code`;
+      if (!claimed.length) throw new Error(CODE_TAKEN); // rolls back the new account too
+    }
     await tx`insert into ledger (user_id, amount, kind) values (${u.id}, ${SIGNUP_CREDITS}, 'signup_bonus')`;
     if (referrer) {
       await tx`insert into follows (follower_id, followee_id) values (${u.id}, ${referrer.id}), (${referrer.id}, ${u.id}) on conflict do nothing`;
     }
     return u.id as string;
+  }).catch((e: unknown) => {
+    if (e instanceof Error && e.message === CODE_TAKEN) return null;
+    throw e;
   });
+  if (!userId) back(self, 'That invite code has already been used.');
   await createSession(userId);
   redirect('/');
 }
@@ -230,24 +252,77 @@ async function settle(tx: TransactionSql, c: ChallengeLite, winnerCaptainId: str
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${r.user_id}, ${c.id}, ${each}, 'payout')`;
   }
 
-  // Referral reward: paid to both sides once the referred player finishes a first real match.
-  // Anti-farming: the match needs a stake of at least REFERRAL_MIN_STAKE, and an inviter earns at most
-  // REFERRAL_MAX_PER_DAY rewards in 24 hours. A match that doesn't qualify leaves the reward waiting.
-  for (const { user_id: pid } of roster) {
-    if (c.stake < REFERRAL_MIN_STAKE) break;
-    const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
-    if (!p?.referred_by || p.referral_paid) continue;
-    const [{ n }] = await tx`select count(*)::int as n from users
-      where referred_by = ${p.referred_by} and referral_paid
-        and id in (select user_id from ledger where kind = 'referral_bonus' and created_at > now() - interval '24 hours')`;
-    if (n < REFERRAL_MAX_PER_DAY) {
+  // Referral reward: paid to both sides once the referred player has really started playing.
+  // Anti-farming (#12): the player needs REFERRAL_MIN_MATCHES finished matches of at least REFERRAL_MIN_STAKE
+  // credits against REFERRAL_MIN_OPPONENTS different opponents. Matches the inviter played in, and opponents
+  // the same inviter brought in, don't count. An inviter earns at most REFERRAL_MAX_PER_DAY rewards in 24 hours.
+  // Until all of that holds, the reward waits.
+  if (c.stake >= REFERRAL_MIN_STAKE) {
+    for (const { user_id: pid } of roster) {
+      const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
+      if (!p?.referred_by || p.referral_paid) continue;
+      const inviter = p.referred_by;
+      const [q] = await tx`
+        select count(distinct c2.id)::int as matches, count(distinct op.user_id)::int as opponents
+        from match_players me
+        join challenges c2 on c2.id = me.challenge_id and c2.status = 'settled' and c2.stake >= ${REFERRAL_MIN_STAKE}
+        join match_players op on op.challenge_id = c2.id and op.team <> me.team
+        join users ou on ou.id = op.user_id
+        where me.user_id = ${pid} and op.user_id <> ${inviter} and ou.referred_by is distinct from ${inviter}
+          and not exists (select 1 from match_players x where x.challenge_id = c2.id and x.user_id = ${inviter})`;
+      if (q.matches < REFERRAL_MIN_MATCHES || q.opponents < REFERRAL_MIN_OPPONENTS) continue;
+      const [{ n }] = await tx`select count(*)::int as n from users
+        where referred_by = ${inviter} and referral_paid
+          and id in (select user_id from ledger where kind = 'referral_bonus' and created_at > now() - interval '24 hours')`;
+      if (n >= REFERRAL_MAX_PER_DAY) continue;
       await tx`update users set referral_paid = true, balance = balance + ${REFERRAL_CREDITS} where id = ${p.id}`;
-      await tx`update users set balance = balance + ${REFERRAL_CREDITS} where id = ${p.referred_by}`;
+      await tx`update users set balance = balance + ${REFERRAL_CREDITS} where id = ${inviter}`;
       await tx`insert into ledger (user_id, challenge_id, amount, kind) values
         (${p.id}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus'),
-        (${p.referred_by}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus')`;
+        (${inviter}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus')`;
     }
   }
+}
+
+/** Team matches: every player votes for the team they say won. A team's result counts once a strict
+ *  majority of that team agrees. A team whose majority says it lost concedes and the match settles.
+ *  When both teams' majorities name the same winner it settles; if they name different winners it goes
+ *  to dispute. One player (or one alt account) can't throw or steal a match on their own. */
+async function teamVote(
+  tx: TransactionSql,
+  c: ChallengeLite & { creator_report: string | null; opponent_report: string | null },
+  userId: string,
+  outcome: 'won' | 'lost',
+): Promise<'ok' | 'disputed' | string> {
+  const [mine] = await tx`select team from match_players where challenge_id = ${c.id} and user_id = ${userId}`;
+  if (!mine) return 'Only players in this match can report.';
+  const myTeam = mine.team as 'A' | 'B';
+  const pick = outcome === 'won' ? myTeam : myTeam === 'A' ? 'B' : 'A';
+  await tx`update match_players set report = ${pick} where challenge_id = ${c.id} and user_id = ${userId}`;
+  const rows = await tx`select team, report from match_players where challenge_id = ${c.id}`;
+  const need = Math.floor(c.team_size / 2) + 1;
+  const decided = (t: 'A' | 'B'): 'A' | 'B' | null => {
+    for (const w of ['A', 'B'] as const) if (rows.filter((r) => r.team === t && r.report === w).length >= need) return w;
+    return null;
+  };
+  const a = decided('A');
+  const b = decided('B');
+  const captainOf = (t: 'A' | 'B') => (t === 'A' ? c.creator_id : c.opponent_id!);
+  // Keep the captain-level report columns in step so the dispute view shows what each team claims.
+  await tx`update challenges set creator_report = ${a ? captainOf(a) : null}, opponent_report = ${b ? captainOf(b) : null} where id = ${c.id}`;
+  // A team that concedes settles the match, unless the other team conceded too (that's a dispute).
+  if ((a === 'B' || b === 'A') && !(a === 'B' && b === 'A')) {
+    await settle(tx, c, captainOf(a === 'B' ? 'B' : 'A'));
+    return 'ok';
+  }
+  if (a && b) {
+    if (a === b) await settle(tx, c, captainOf(a));
+    else {
+      await tx`update challenges set status = 'disputed' where id = ${c.id}`;
+      return 'disputed';
+    }
+  }
+  return 'ok';
 }
 
 export async function reportResult(form: FormData) {
@@ -258,9 +333,15 @@ export async function reportResult(form: FormData) {
   const err = await sql.begin(async (tx) => {
     const [c] = await tx`select * from challenges where id = ${id} for update`;
     if (!c || c.status !== 'accepted') return 'This match is not waiting for results.';
+    if (outcome !== 'won' && outcome !== 'lost') return 'Pick won or lost.';
+    if (c.team_size > 1) {
+      const r = await teamVote(tx, c as unknown as ChallengeLite & { creator_report: string | null; opponent_report: string | null }, me.id, outcome);
+      if (r === 'disputed') disputed = true;
+      return r === 'disputed' || r === 'ok' ? null : r;
+    }
     const isCreator = c.creator_id === me.id;
     const isOpponent = c.opponent_id === me.id;
-    if (!isCreator && !isOpponent) return c.team_size > 1 ? 'Only the two team captains can report.' : 'Only the two players can report.';
+    if (!isCreator && !isOpponent) return 'Only the two players can report.';
     const other = isCreator ? c.opponent_id : c.creator_id;
     const claimed = outcome === 'won' ? me.id : other;
 

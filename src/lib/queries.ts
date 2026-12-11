@@ -66,12 +66,12 @@ export async function feed(userId: string, limit = 30) {
     order by c.settled_at desc limit ${limit}`;
 }
 
-/** Accounts made by the automated live check. Kept out of public lists. */
-const LIVE_QA = 'qalive%';
+/** Accounts made by automated testing on the live site. Kept out of public lists. */
+const QA_ACCOUNTS = '^(qalive|qa_claude)';
 
 export async function recentResults(limit = 20) {
   return sql<ChallengeRow[]>`${base()} where c.status = 'settled'
-    and not exists (select 1 from users q where q.id in (c.creator_id, c.opponent_id) and q.username ilike ${LIVE_QA})
+    and not exists (select 1 from users q where q.id in (c.creator_id, c.opponent_id) and q.username ~* ${QA_ACCOUNTS})
     order by c.settled_at desc limit ${limit}`;
 }
 
@@ -136,7 +136,7 @@ export async function leaderboard(limit = 50) {
       count(*) filter (where mp.team <> c.winning_team)::int as losses
     from users u join match_players mp on mp.user_id = u.id
     join challenges c on c.id = mp.challenge_id and c.status = 'settled'
-    where u.username not ilike ${LIVE_QA}
+    where u.username !~* ${QA_ACCOUNTS}
     group by u.id order by wins desc, losses asc limit ${limit}`;
 }
 
@@ -146,7 +146,7 @@ export async function ledgerFor(userId: string) {
 }
 
 export async function searchUsers(q: string) {
-  return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} and username not ilike ${LIVE_QA} order by username limit 20`;
+  return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} and username !~* ${QA_ACCOUNTS} order by username limit 20`;
 }
 
 export type ProofRow = { id: string; user_id: string; username: string; bytes: number; created_at: Date };
@@ -257,12 +257,12 @@ export async function aiVerdictsFor(challengeIds: string[]) {
   return out;
 }
 
-export type RosterRow = { user_id: string; username: string; team: 'A' | 'B'; xbox_gamertag: string | null };
+export type RosterRow = { user_id: string; username: string; team: 'A' | 'B'; xbox_gamertag: string | null; report: 'A' | 'B' | null };
 
 /** Everyone in a match, captains first, in join order. */
 export async function rosterFor(challengeId: string) {
   return sql<RosterRow[]>`
-    select mp.user_id, u.username, mp.team, u.xbox_gamertag
+    select mp.user_id, u.username, mp.team, u.xbox_gamertag, mp.report
     from match_players mp join users u on u.id = mp.user_id
     join challenges c on c.id = mp.challenge_id
     where mp.challenge_id = ${challengeId}

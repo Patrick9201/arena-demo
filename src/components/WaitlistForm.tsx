@@ -2,6 +2,7 @@
 import { useActionState } from 'react';
 import { joinWaitlist, type WaitlistFormState } from '@/lib/waitlist-actions';
 import { GAMES, US_STATES } from '@/lib/config';
+import { attribute } from '@/lib/attribution';
 
 export default function WaitlistForm() {
   const [state, action, pending] = useActionState<WaitlistFormState, FormData>(joinWaitlist, {});
@@ -11,6 +12,9 @@ export default function WaitlistForm() {
   const submit = (form: FormData) => {
     const r = new URLSearchParams(window.location.search).get('r');
     if (r) form.set('ref', r);
+    const { source, campaign } = attribute(window.location.search, document.referrer, window.location.hostname);
+    form.set('source', source);
+    if (campaign) form.set('campaign', campaign);
     return action(form);
   };
   return (
@@ -39,6 +43,11 @@ export default function WaitlistForm() {
             {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </div>
+      </div>
+      <div>
+        <label htmlFor="wl-rival" className="lp-label">Who&apos;s your rival? <span className="normal-case tracking-normal opacity-70">(optional)</span></label>
+        <input id="wl-rival" name="rival" minLength={3} maxLength={20} autoComplete="off"
+          defaultValue={v?.rival} placeholder="Their gamertag" className="lp-input" />
       </div>
       <fieldset>
         <legend className="lp-label">Games you play <span className="normal-case tracking-normal opacity-70">(optional)</span></legend>

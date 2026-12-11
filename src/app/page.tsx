@@ -17,7 +17,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <section className="pt-8 text-center">
           <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Settle it on the sticks.</h1>
           <p className="mx-auto mt-4 max-w-xl text-muted">
-            Challenge your friends to Call of Duty, Halo, FC, 2K and more. Lock in a stake, play the match,
+            Challenge your friends to Call of Duty, Halo, FC, 2K and more. Put play credits on it, play the match,
             report the result, and build a record everyone can see.
           </p>
           <div className="mt-6 flex justify-center gap-3">
@@ -31,9 +31,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </Link>
         <section className="grid gap-3 sm:grid-cols-3">
           {[
-            ['1. Challenge', 'Pick a game, set the stake, send it to a friend or post it open.'],
-            ['2. Play', 'Both stakes lock in escrow. Play the match on your console.'],
-            ['3. Get paid', 'Both report the result. Winner takes the pot, instantly.'],
+            ['1. Challenge', 'Pick a game, choose the credits, send it to a friend or post it open.'],
+            ['2. Play', 'Both sides\' credits are held until the match is settled. Play it on your console.'],
+            ['3. Settle up', 'Both report the result. Winner gets the credits and the bragging rights.'],
           ].map(([t, d]) => (
             <div key={t} className="card"><p className="font-bold">{t}</p><p className="mt-1 text-sm text-muted">{d}</p></div>
           ))}

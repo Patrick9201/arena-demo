@@ -21,9 +21,12 @@ async function Status({ params, searchParams }: Props) {
   const s = await waitlistStatus(code.toLowerCase());
   if (!s) notFound();
   const share = `/waitlist?r=${s.code}`;
-  const h = await headers();
-  const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
-  const full = host ? `${h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}${share}` : share;
+  // Always show the production address (see next.config.ts), so a link copied on a preview
+  // deployment still brings friends to the real site.
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const h = site ? null : await headers();
+  const host = h ? h.get('x-forwarded-host') ?? h.get('host') ?? '' : '';
+  const full = site ? `${site}${share}` : host ? `${h!.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}${share}` : share;
   return (
     <>
       <p className="text-sm font-medium uppercase tracking-widest text-white/60">
