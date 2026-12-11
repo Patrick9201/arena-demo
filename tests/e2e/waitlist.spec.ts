@@ -71,7 +71,7 @@ test('each friend who joins with your link moves you up', async ({ browser }) =>
   else expect(after).toBe(1);
 });
 
-test('waitlist form validates input and keeps what you typed', async ({ page }) => {
+test('waitlist form validates input and keeps what you typed @mobile', async ({ page }) => {
   await page.goto('/waitlist');
   const form = page.getByRole('form', { name: 'Join the waitlist' });
   // Skip the browser's own checks so the server rules are tested.
@@ -80,6 +80,8 @@ test('waitlist form validates input and keeps what you typed', async ({ page }) 
   await form.getByLabel('Gamertag').fill('KeepMe');
   await form.getByRole('button', { name: 'Claim my spot' }).click();
   await expect(form.getByRole('alert')).toHaveText('Enter a valid email address.');
+  // On a phone the error must be on screen, not scrolled off above the form.
+  await expect(form.getByRole('alert')).toBeInViewport();
   await expect(form.getByLabel('Gamertag')).toHaveValue('KeepMe');
 
   // A bad rival gamertag is rejected and kept so it can be fixed.

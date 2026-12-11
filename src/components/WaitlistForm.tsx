@@ -1,5 +1,5 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { joinWaitlist, type WaitlistFormState } from '@/lib/waitlist-actions';
 import { GAMES, US_STATES } from '@/lib/config';
 import { attribute } from '@/lib/attribution';
@@ -7,6 +7,14 @@ import { attribute } from '@/lib/attribution';
 export default function WaitlistForm() {
   const [state, action, pending] = useActionState<WaitlistFormState, FormData>(joinWaitlist, {});
   const v = state.values;
+  // Show the error next to the button the player just tapped, and bring it into view on phones.
+  const errRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (state.error) {
+      errRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      errRef.current?.focus();
+    }
+  }, [state]);
   // The referral code rides in the page URL (?r=code). Reading it at submit time keeps this
   // form fully static, so it renders instantly and never gets swapped out while someone types.
   const submit = (form: FormData) => {
@@ -22,9 +30,6 @@ export default function WaitlistForm() {
       <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
         <label>Website <input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>
-      {state.error && (
-        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{state.error}</p>
-      )}
       <div>
         <label htmlFor="wl-email" className="lp-label">Email</label>
         <input id="wl-email" name="email" type="email" required autoComplete="email" inputMode="email"
@@ -64,6 +69,10 @@ export default function WaitlistForm() {
         <input type="checkbox" name="age" required className="mt-1 accent-[#C6F432]" />
         <span>I&apos;m 18 or older and I&apos;d like launch updates by email. Unsubscribe anytime.</span>
       </label>
+      {state.error && (
+        <p ref={errRef} tabIndex={-1} role="alert" data-testid="waitlist-error"
+          className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200 outline-none">{state.error}</p>
+      )}
       <button disabled={pending} className="lp-btn w-full text-lg">
         {pending ? 'Saving your spot…' : 'Claim my spot'}
       </button>

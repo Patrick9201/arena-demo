@@ -45,7 +45,7 @@ async function Status({ params, searchParams }: Props) {
         </p>
         <p className="mt-5 break-all rounded-lg border border-white/10 bg-black/40 p-3 font-mono text-sm" data-testid="share-link">{full}</p>
         <div className="mt-4 flex flex-wrap gap-3 [&_button]:!border-[#C6F432] [&_button]:!text-[#C6F432]">
-          <CopyLink path={share} label="Copy my link" text="I'm in line for Rematchr. Join with my link and we both move up:" />
+          <CopyLink path={share} label="Copy my link" text="I'm in line for Rematchr. Join with my link and I move up the list:" />
         </div>
       </div>
       <p className="mt-8 text-sm text-white/55">
