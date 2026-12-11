@@ -165,7 +165,7 @@ export type ProofRow = {
   dup_same_match: boolean | null;
 };
 
-/** Proof columns plus the checks. Needs `p` (proofs), `u` (uploader) and `c` (challenge) in scope. */
+/** Proof columns plus the checks. A copy from the same match is shown first, since that is the one in dispute. Needs `p` (proofs), `u` (uploader) and `c` (challenge) in scope. */
 const PROOF_COLS = sql`
   p.id, p.user_id, u.username, p.bytes, p.created_at, p.taken_at,
   coalesce(p.taken_at < c.accepted_at - case when p.taken_tz then interval '10 minutes' else interval '14 hours' end, false) as before_match,
@@ -176,7 +176,7 @@ const PROOF_DUP = sql`
     from proofs q join users du on du.id = q.user_id
     where q.sha256 = p.sha256 and q.id <> p.id and q.created_at < p.created_at
       and not (q.user_id = p.user_id and q.challenge_id = p.challenge_id)
-    order by q.created_at limit 1
+    order by q.challenge_id = p.challenge_id desc, q.created_at limit 1
   ) d on true`;
 
 /** Proof metadata for a match (never the image bytes). */
