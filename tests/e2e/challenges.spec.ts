@@ -49,7 +49,7 @@ test('cancel refunds the stake', async ({ browser }) => {
   expect(await balance(a.page)).toBe(700);
   await a.page.goto(url);
   await a.page.click('button:has-text("Cancel and refund")');
-  await expect(a.page.getByText('cancelled and stakes were returned')).toBeVisible();
+  await expect(a.page.getByText('cancelled and entries were returned')).toBeVisible();
   expect(await balance(a.page)).toBe(1000);
 });
 
@@ -67,7 +67,7 @@ test('guards: no self-accept, invite-only, not enough credits, bad stake', async
   await a.page.goto(`/challenges/new?to=${a.name}`);
   await a.page.selectOption('#game', 'NBA 2K');
   await a.page.fill('#stake', '10');
-  await a.page.click('button:has-text("Lock stake")');
+  await a.page.click('button:has-text("Lock in entry")');
   await expect(a.page.getByText("You can't challenge yourself.")).toBeVisible();
 
   // Drain a's credits to below a stake.
@@ -76,7 +76,7 @@ test('guards: no self-accept, invite-only, not enough credits, bad stake', async
   await a.page.goto('/challenges/new');
   await a.page.selectOption('#game', 'NBA 2K');
   await a.page.fill('#stake', '50');
-  await a.page.click('button:has-text("Lock stake")');
+  await a.page.click('button:has-text("Lock in entry")');
   await expect(a.page.getByText('Not enough credits for that stake.')).toBeVisible();
 });
 

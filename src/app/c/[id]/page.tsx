@@ -76,7 +76,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           <span>
             {hideAmounts
               ? `${team ? `${c.team_size}v${c.team_size} · ` : ''}Amounts hidden`
-              : team ? `${c.team_size}v${c.team_size} · ${c.stake} cr per player · each winner gets ${payout} cr` : `Stake ${c.stake} cr each · winner gets ${payout} cr`}
+              : team ? `${c.team_size}v${c.team_size} · each player's entry: ${c.stake} credits · each winner gets ${payout} credits` : `Entry: ${c.stake} credits each · prize: ${payout} credits`}
           </span>
         </div>
         {team ? (
@@ -114,7 +114,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           </p>
         </div>
       )}
-      {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and stakes were returned.</div>}
+      {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and entries were returned.</div>}
       {c.status === 'disputed' && (
         <div className="card border-amber-400/50 text-center text-amber-200">
           The players reported different winners. An admin will review it. Upload a screenshot of the final scoreboard below.
@@ -126,7 +126,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           {canAccept && !team && (
             <form action={acceptChallenge}>
               <input type="hidden" name="id" value={c.id} />
-              <button className="btn-primary">Accept and lock {c.stake} cr</button>
+              <button className="btn-primary">Accept · {c.stake} credit entry</button>
             </form>
           )}
           {!me && !team && <Link href={`/signup?ref=${encodeURIComponent(c.creator_name)}`} className="btn-primary">Sign up to accept</Link>}
@@ -152,7 +152,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           ) : (
             <>
               <p className="font-semibold">Match done? Report the result.</p>
-              <p className="text-sm text-muted">If you both agree, the pot pays out instantly. If you lost, say so and it settles right away.</p>
+              <p className="text-sm text-muted">If you both agree, the prize is sent instantly. If you lost, say so and it settles right away.</p>
               <div className="flex gap-3">
                 <form action={reportResult}>
                   <input type="hidden" name="id" value={c.id} />

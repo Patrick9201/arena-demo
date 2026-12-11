@@ -37,7 +37,7 @@ export default async function NewChallenge({ searchParams }: { searchParams: Pro
           <label className="label" htmlFor="rules">Rules</label>
           <textarea className="input" id="rules" name="rules" rows={3} maxLength={500} placeholder="Optional: map, best of, settings" />
         </div>
-        <button className="btn-primary w-full">Lock stake and create</button>
+        <button className="btn-primary w-full">Lock in entry and create</button>
       </form>
     </div>
   );

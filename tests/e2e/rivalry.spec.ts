@@ -27,7 +27,7 @@ test('rivalry series and one-tap rematch at the same credits @mobile', async ({ 
   await b.page.goto(url2);
   await expect(b.page.getByTestId('match-steps')).toContainText(`Waiting for ${a.name} to accept`);
   await expect(b.page.getByText('NBA 2K · Play Now').first()).toBeVisible();
-  await expect(b.page.getByText('Stake 40 cr each')).toBeVisible();
+  await expect(b.page.getByText('Entry: 40 credits each')).toBeVisible();
   await expect(b.page.getByText('Bo1', { exact: true })).toBeVisible();
   await expect(b.page.getByText(a.name).first()).toBeVisible();
   expect(await balance(b.page)).toBe(before - 40);
@@ -55,7 +55,7 @@ test('double the credits rematch, and outsiders cannot rematch', async ({ browse
   await a.page.goto(url);
   await a.page.click('button:has-text("Double the credits")');
   await a.page.waitForURL((u) => u.href !== url);
-  await expect(a.page.getByText('Stake 120 cr each')).toBeVisible();
+  await expect(a.page.getByText('Entry: 120 credits each')).toBeVisible();
 
   // Someone who didn't play sees the series but no rematch buttons.
   await c.page.goto(url);

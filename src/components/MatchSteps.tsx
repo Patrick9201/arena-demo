@@ -17,8 +17,8 @@ export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId:
     if (isCreator) next = c.invited_name
       ? `Waiting for ${c.invited_name} to accept. Send them the link so they see it.`
       : 'Waiting for someone to accept. Share the link with your squad to fill the spot faster.';
-    else if (c.team_size > 1) next = `Join a team to lock your stake. The match starts when both teams have ${c.team_size} players.`;
-    else next = 'Accept to lock your stake. Then add your opponent on Xbox and play.';
+    else if (c.team_size > 1) next = `Join a team to lock in your entry. The match starts when both teams have ${c.team_size} players.`;
+    else next = 'Accept to lock in your entry. Then add your opponent on Xbox and play.';
   } else if (c.status === 'accepted') {
     step = myReport ? 3 : 2;
     if (isCreator || isOpponent) next = myReport

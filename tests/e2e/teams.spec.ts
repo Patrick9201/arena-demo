@@ -9,7 +9,7 @@ test('2v2: teams fill, captains report, both winners split the pot @mobile', asy
   const b1 = await newPlayer(browser, 'tc');
   const b2 = await newPlayer(browser, 'td');
   const url = await createChallenge(a1.page, { teamSize: 2, stake: 100, mode: 'Search and Destroy' });
-  await expect(a1.page.getByText('2v2 · 100 cr per player')).toBeVisible();
+  await expect(a1.page.getByText("2v2 · each player's entry: 100 credits")).toBeVisible();
   await expect(a1.page.getByTestId('team-A')).toContainText(a1.name);
   await expect(a1.page.getByTestId('team-B')).toContainText('Open spot');
 

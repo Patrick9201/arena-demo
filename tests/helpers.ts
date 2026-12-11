@@ -74,7 +74,7 @@ export async function createChallenge(
   if (opts.mode) await page.fill('#mode', opts.mode);
   if (opts.rules) await page.fill('#rules', opts.rules);
   await page.fill('#stake', String(opts.stake ?? 100));
-  await page.click('button:has-text("Lock stake")');
+  await page.click('button:has-text("Lock in entry")');
   await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/);
   return page.url();
 }
