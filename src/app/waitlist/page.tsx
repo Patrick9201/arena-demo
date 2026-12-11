@@ -8,26 +8,26 @@ import WaitlistForm from '@/components/WaitlistForm';
 import { oswald, rubik } from './fonts';
 
 export const metadata: Metadata = {
-  title: 'Rematchr – fair fights, paid fast',
-  description: 'Challenge anyone 1v1 in the games you already play. Lock in, play, get paid. Join the waitlist for early access.',
+  title: 'Rematchr – fair fights, run it back',
+  description: 'Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Lock in, play, settle it. Join the waitlist for early access.',
   openGraph: {
-    title: 'Rematchr – fair fights, paid fast',
-    description: 'Challenge anyone 1v1 in the games you already play. Join the waitlist for early access.',
+    title: 'Rematchr – fair fights, run it back',
+    description: 'Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Join the waitlist for early access.',
     type: 'website',
   },
-  twitter: { card: 'summary_large_image', site: '@PlayRematchr', title: 'Rematchr – fair fights, paid fast' },
+  twitter: { card: 'summary_large_image', site: '@PlayRematchr', title: 'Rematchr – fair fights, run it back' },
 };
 
 const STEPS = [
   ['01', 'Call your shot', 'Pick the game, the mode and the rules. Send it to a friend or post it for anyone to take.'],
   ['02', 'Lock it in', 'Both entries are held by Rematchr before kickoff. Nobody can back out after a loss.'],
   ['03', 'Run it', 'Play on your console like always. Both players report the result and drop a screenshot.'],
-  ['04', 'Get paid', 'Results match, winner is paid instantly. Results clash, a real person reviews the proof.'],
+  ['04', 'Settle it', 'Results match, the winner gets the pot instantly. Results clash, a real person reviews the proof.'],
 ] as const;
 
 const WHY = [
   ['Fair by design', 'Screenshot proof on every match, a dispute desk staffed by people, and a public record that follows you. Cheaters run out of opponents fast.'],
-  ['Paid fast', 'When both reports agree the winner is paid the moment the match settles. No invoices, no waiting on a friend to send it over.'],
+  ['Settled fast', 'When both reports agree the winner gets the pot the moment the match settles. No chasing a friend to pay up.'],
   ['Your rules', 'Best of three? No snipers? First to ten? Write the rules into the challenge so nobody argues about them after.'],
   ['Your record', 'Every win and loss builds your profile. Show off your record, follow rivals, or keep your amounts private.'],
 ] as const;
@@ -86,10 +86,10 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#C6F432]" /> Early access waitlist
             </p>
             <h1 className="display text-6xl font-bold sm:text-7xl lg:text-8xl">
-              Fair fights.<br /><span className="lime">Paid fast.</span>
+              Fair fights.<br /><span className="lime">Run it back.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/75 sm:text-xl">
-              Challenge anyone 1v1 in the games you already play. Lock it in, run it, and get paid the moment the match settles.
+              Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Lock it in, run it, and the winner takes the pot the moment the match settles.
               No more &ldquo;I&apos;ll send it later.&rdquo;
             </p>
             <p className="mt-6 text-sm text-white/60"><Suspense fallback={<span>Early access is opening soon.</span>}><Counter /></Suspense></p>
@@ -129,7 +129,7 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
         <div className="mx-auto grid max-w-6xl gap-12 px-5 py-20 lg:grid-cols-[1fr_1.4fr]">
           <div>
             <h2 className="display text-4xl font-bold sm:text-5xl">Built for the <span className="lime">rematch</span></h2>
-            <p className="mt-4 text-white/65">You already play your friends for bragging rights. Rematchr makes it official, and makes sure the winner actually gets paid.</p>
+            <p className="mt-4 text-white/65">You already play your friends for bragging rights. Rematchr makes it official, and makes sure the winner actually collects.</p>
           </div>
           <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2">
             {WHY.map(([t, d]) => (
