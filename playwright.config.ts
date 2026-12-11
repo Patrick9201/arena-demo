@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+// Tests that talk to the database read DATABASE_URL from .env.local, like the app does (#15).
+// Values already in the environment (CI) win.
+if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 
 const PORT = Number(process.env.PORT || 3100);
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;

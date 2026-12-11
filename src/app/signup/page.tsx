@@ -22,7 +22,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
         <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="age" required /> I am 18 or older</label>
         <button className="btn-primary w-full">Sign up</button>
       </form>
-      <p className="mt-4 text-center text-sm text-muted">Have an account? <Link href="/login" className="text-brand">Log in</Link></p>
+      <p className="mt-4 text-center text-sm text-muted">Have an account? <Link href="/login" className="text-brand underline underline-offset-2">Log in</Link></p>
     </div>
   );
 }
