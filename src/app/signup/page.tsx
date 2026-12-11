@@ -1,0 +1,27 @@
+import Link from 'next/link';
+import { signup } from '@/lib/actions';
+import ErrorBanner from '@/components/ErrorBanner';
+import { REFERRAL_CREDITS, SIGNUP_CREDITS } from '@/lib/config';
+
+export default async function Signup({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const ref = typeof sp.ref === 'string' ? sp.ref : '';
+  return (
+    <div className="mx-auto max-w-sm">
+      <h1 className="mb-1 text-2xl font-black">Create your account</h1>
+      <p className="mb-6 text-sm text-muted">
+        You start with {SIGNUP_CREDITS.toLocaleString()} free play credits.
+        {ref && <> Invited by <b className="text-white">{ref}</b>: you both get {REFERRAL_CREDITS} more after your first match.</>}
+      </p>
+      <ErrorBanner error={sp.error} />
+      <form action={signup} className="space-y-4">
+        <input type="hidden" name="ref" value={ref} />
+        <div><label className="label" htmlFor="username">Gamertag</label><input className="input" id="username" name="username" required minLength={3} maxLength={20} autoComplete="username" /></div>
+        <div><label className="label" htmlFor="password">Password</label><input className="input" id="password" name="password" type="password" required minLength={8} autoComplete="new-password" /></div>
+        <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="age" required /> I am 18 or older</label>
+        <button className="btn-primary w-full">Sign up</button>
+      </form>
+      <p className="mt-4 text-center text-sm text-muted">Have an account? <Link href="/login" className="text-brand">Log in</Link></p>
+    </div>
+  );
+}

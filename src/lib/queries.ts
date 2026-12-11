@@ -1,0 +1,132 @@
+import 'server-only';
+import { sql } from './db';
+
+export type ChallengeRow = {
+  id: string;
+  game: string;
+  mode: string;
+  rules: string;
+  stake: number;
+  status: string;
+  rake: number;
+  created_at: Date;
+  settled_at: Date | null;
+  creator_id: string;
+  opponent_id: string | null;
+  invited_id: string | null;
+  winner_id: string | null;
+  creator_report: string | null;
+  opponent_report: string | null;
+  creator_name: string;
+  opponent_name: string | null;
+  invited_name: string | null;
+  winner_name: string | null;
+};
+
+const base = () => sql`
+  select c.*, cu.username as creator_name, ou.username as opponent_name,
+         iu.username as invited_name, wu.username as winner_name
+  from challenges c
+  join users cu on cu.id = c.creator_id
+  left join users ou on ou.id = c.opponent_id
+  left join users iu on iu.id = c.invited_id
+  left join users wu on wu.id = c.winner_id`;
+
+export async function getChallenge(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const rows = await sql<ChallengeRow[]>`${base()} where c.id = ${id}`;
+  return rows[0] ?? null;
+}
+
+export async function openChallenges(viewerId: string | null, limit = 30) {
+  return sql<ChallengeRow[]>`${base()}
+    where c.status = 'open' and (c.invited_id is null or c.invited_id = ${viewerId} or c.creator_id = ${viewerId})
+    order by c.created_at desc limit ${limit}`;
+}
+
+export async function myActive(userId: string) {
+  return sql<ChallengeRow[]>`${base()}
+    where (c.creator_id = ${userId} or c.opponent_id = ${userId} or c.invited_id = ${userId})
+      and c.status in ('open','accepted','disputed')
+    order by c.created_at desc`;
+}
+
+export async function feed(userId: string, limit = 30) {
+  return sql<ChallengeRow[]>`${base()}
+    where c.status = 'settled' and (
+      c.creator_id = ${userId} or c.opponent_id = ${userId} or
+      c.creator_id in (select followee_id from follows where follower_id = ${userId}) or
+      c.opponent_id in (select followee_id from follows where follower_id = ${userId}))
+    order by c.settled_at desc limit ${limit}`;
+}
+
+export async function recentResults(limit = 20) {
+  return sql<ChallengeRow[]>`${base()} where c.status = 'settled' order by c.settled_at desc limit ${limit}`;
+}
+
+export async function history(userId: string, limit = 50) {
+  return sql<ChallengeRow[]>`${base()}
+    where (c.creator_id = ${userId} or c.opponent_id = ${userId}) and c.status in ('settled','disputed','cancelled')
+    order by coalesce(c.settled_at, c.created_at) desc limit ${limit}`;
+}
+
+export async function disputes() {
+  return sql<ChallengeRow[]>`${base()} where c.status = 'disputed' order by c.created_at`;
+}
+
+export type Profile = {
+  id: string;
+  username: string;
+  bio: string;
+  show_amounts: boolean;
+  balance: number;
+  created_at: Date;
+  wins: number;
+  losses: number;
+  net: number;
+  followers: number;
+  following: number;
+};
+
+export async function getProfile(username: string) {
+  const rows = await sql<Profile[]>`
+    select u.id, u.username, u.bio, u.show_amounts, u.balance, u.created_at,
+      (select count(*)::int from challenges where status = 'settled' and winner_id = u.id) as wins,
+      (select count(*)::int from challenges where status = 'settled' and winner_id <> u.id
+         and (creator_id = u.id or opponent_id = u.id)) as losses,
+      coalesce((select sum(l.amount)::int from ledger l join challenges c on c.id = l.challenge_id
+         where l.user_id = u.id and l.kind in ('escrow','refund','payout') and c.status in ('settled','cancelled')), 0) as net,
+      (select count(*)::int from follows where followee_id = u.id) as followers,
+      (select count(*)::int from follows where follower_id = u.id) as following
+    from users u where lower(u.username) = lower(${username})`;
+  return rows[0] ?? null;
+}
+
+export async function isFollowing(followerId: string, followeeId: string) {
+  const r = await sql`select 1 from follows where follower_id = ${followerId} and followee_id = ${followeeId}`;
+  return r.length > 0;
+}
+
+export async function followList(userId: string, which: 'followers' | 'following') {
+  return which === 'followers'
+    ? sql<{ username: string }[]>`select u.username from follows f join users u on u.id = f.follower_id where f.followee_id = ${userId} order by f.created_at desc`
+    : sql<{ username: string }[]>`select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = ${userId} order by f.created_at desc`;
+}
+
+export async function leaderboard(limit = 50) {
+  return sql<{ username: string; wins: number; losses: number }[]>`
+    select u.username,
+      count(*) filter (where c.winner_id = u.id)::int as wins,
+      count(*) filter (where c.winner_id <> u.id)::int as losses
+    from users u join challenges c on c.status = 'settled' and (c.creator_id = u.id or c.opponent_id = u.id)
+    group by u.id order by wins desc, losses asc limit ${limit}`;
+}
+
+export async function ledgerFor(userId: string) {
+  return sql<{ id: number; amount: number; kind: string; created_at: Date; challenge_id: string | null }[]>`
+    select id, amount, kind, created_at, challenge_id from ledger where user_id = ${userId} order by id desc limit 100`;
+}
+
+export async function searchUsers(q: string) {
+  return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} order by username limit 20`;
+}

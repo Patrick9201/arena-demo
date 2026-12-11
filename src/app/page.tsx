@@ -1,69 +1,88 @@
-import Image from "next/image";
+import Link from 'next/link';
+import { currentUser } from '@/lib/auth';
+import { feed, myActive, openChallenges, recentResults } from '@/lib/queries';
+import ChallengeCard from '@/components/ChallengeCard';
+import ErrorBanner from '@/components/ErrorBanner';
+import { APP_NAME, SIGNUP_CREDITS } from '@/lib/config';
 
-export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { error } = await searchParams;
+  const me = await currentUser();
+
+  if (!me) {
+    const results = await recentResults(5);
+    return (
+      <div className="space-y-10">
+        <section className="pt-8 text-center">
+          <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Settle it on the sticks.</h1>
+          <p className="mx-auto mt-4 max-w-xl text-muted">
+            Challenge your friends to Call of Duty, Halo, FC, 2K and more. Lock in a stake, play the match,
+            report the result, and build a record everyone can see.
           </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <Link href="/signup" className="btn-primary">Get {SIGNUP_CREDITS.toLocaleString()} free credits</Link>
+            <Link href="/login" className="btn-ghost">Log in</Link>
+          </div>
+        </section>
+        <section className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['1. Challenge', 'Pick a game, set the stake, send it to a friend or post it open.'],
+            ['2. Play', 'Both stakes lock in escrow. Play the match on your console.'],
+            ['3. Get paid', 'Both report the result. Winner takes the pot, instantly.'],
+          ].map(([t, d]) => (
+            <div key={t} className="card"><p className="font-bold">{t}</p><p className="mt-1 text-sm text-muted">{d}</p></div>
+          ))}
+        </section>
+        {results.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Latest results on {APP_NAME}</h2>
+            <div className="space-y-2">{results.map((c) => <ChallengeCard key={c.id} c={c} showAmount={false} />)}</div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  const [active, open, results] = await Promise.all([myActive(me.id), openChallenges(me.id, 10), feed(me.id, 20)]);
+  const openOthers = open.filter((c) => c.creator_id !== me.id);
+
+  return (
+    <div className="space-y-8">
+      <ErrorBanner error={error} />
+      <div className="flex flex-wrap gap-3">
+        <Link href="/challenges/new" className="btn-primary">+ New challenge</Link>
+        <Link href="/invite" className="btn-ghost">Invite friends</Link>
+      </div>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Your matches</h2>
+        {active.length ? (
+          <div className="space-y-2">{active.map((c) => <ChallengeCard key={c.id} c={c} />)}</div>
+        ) : (
+          <p className="text-sm text-muted">No active matches. Create a challenge or accept one below.</p>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Open challenges</h2>
+          <Link href="/challenges" className="text-xs text-brand">See all</Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        {openOthers.length ? (
+          <div className="space-y-2">{openOthers.map((c) => <ChallengeCard key={c.id} c={c} />)}</div>
+        ) : (
+          <p className="text-sm text-muted">Nothing open right now. Post one and send the link to your squad.</p>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Feed</h2>
+        {results.length ? (
+          <div className="space-y-2">{results.map((c) => <ChallengeCard key={c.id} c={c} showAmount={false} />)}</div>
+        ) : (
+          <p className="text-sm text-muted">Follow players to see their results here.</p>
+        )}
+      </section>
     </div>
   );
 }

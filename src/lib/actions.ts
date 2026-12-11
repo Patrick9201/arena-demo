@@ -1,0 +1,245 @@
+'use server';
+
+import bcrypt from 'bcryptjs';
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import type { TransactionSql } from 'postgres';
+import { sql } from './db';
+import { createSession, destroySession, requireUser, isAdmin } from './auth';
+import { GAMES, MAX_STAKE, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
+
+const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
+
+function back(path: string, error: string): never {
+  const sep = path.includes('?') ? '&' : '?';
+  redirect(`${path}${sep}error=${encodeURIComponent(error)}`);
+}
+
+function str(form: FormData, key: string) {
+  return String(form.get(key) ?? '').trim();
+}
+
+/* ---------- Accounts ---------- */
+
+export async function signup(form: FormData) {
+  const username = str(form, 'username');
+  const password = str(form, 'password');
+  const ref = str(form, 'ref');
+  const self = `/signup${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+  if (!USERNAME_RE.test(username)) back(self, 'Gamertag must be 3 to 20 letters, numbers, spaces or underscores.');
+  if (password.length < 8) back(self, 'Password must be at least 8 characters.');
+  if (form.get('age') !== 'on') back(self, 'You must confirm you are 18 or older.');
+
+  const taken = await sql`select 1 from users where lower(username) = lower(${username})`;
+  if (taken.length) back(self, 'That gamertag is already taken.');
+
+  const hash = await bcrypt.hash(password, 10);
+  const userId = await sql.begin(async (tx) => {
+    const referrer = ref
+      ? (await tx`select id from users where lower(username) = lower(${ref})`)[0]
+      : undefined;
+    const [u] = await tx`
+      insert into users (username, password_hash, balance, referred_by)
+      values (${username}, ${hash}, ${SIGNUP_CREDITS}, ${referrer?.id ?? null})
+      returning id`;
+    await tx`insert into ledger (user_id, amount, kind) values (${u.id}, ${SIGNUP_CREDITS}, 'signup_bonus')`;
+    if (referrer) {
+      await tx`insert into follows (follower_id, followee_id) values (${u.id}, ${referrer.id}), (${referrer.id}, ${u.id}) on conflict do nothing`;
+    }
+    return u.id as string;
+  });
+  await createSession(userId);
+  redirect('/');
+}
+
+export async function login(form: FormData) {
+  const username = str(form, 'username');
+  const password = str(form, 'password');
+  const [u] = await sql`select id, password_hash from users where lower(username) = lower(${username})`;
+  if (!u || !(await bcrypt.compare(password, u.password_hash))) back('/login', 'Wrong gamertag or password.');
+  await createSession(u.id);
+  redirect('/');
+}
+
+export async function logout() {
+  await destroySession();
+  redirect('/');
+}
+
+export async function updateSettings(form: FormData) {
+  const me = await requireUser();
+  const bio = str(form, 'bio').slice(0, 280);
+  const showAmounts = form.get('show_amounts') === 'on';
+  await sql`update users set bio = ${bio}, show_amounts = ${showAmounts} where id = ${me.id}`;
+  revalidatePath('/', 'layout');
+  redirect(`/u/${encodeURIComponent(me.username)}`);
+}
+
+/* ---------- Social ---------- */
+
+export async function toggleFollow(form: FormData) {
+  const me = await requireUser();
+  const targetId = str(form, 'user_id');
+  const raw = str(form, 'back');
+  const backPath = raw.startsWith('/') && !raw.startsWith('//') ? raw : '/';
+  if (targetId && targetId !== me.id) {
+    const del = await sql`delete from follows where follower_id = ${me.id} and followee_id = ${targetId} returning 1`;
+    if (!del.length) {
+      await sql`insert into follows (follower_id, followee_id) values (${me.id}, ${targetId}) on conflict do nothing`;
+    }
+  }
+  revalidatePath(backPath);
+  redirect(backPath);
+}
+
+/* ---------- Challenges ---------- */
+
+export async function createChallenge(form: FormData) {
+  const me = await requireUser();
+  const game = str(form, 'game');
+  const mode = str(form, 'mode').slice(0, 60);
+  const rules = str(form, 'rules').slice(0, 500);
+  const stake = Math.floor(Number(form.get('stake')));
+  const to = str(form, 'to');
+  const self = `/challenges/new${to ? `?to=${encodeURIComponent(to)}` : ''}`;
+
+  if (!GAMES.includes(game)) back(self, 'Pick a supported game.');
+  if (!Number.isFinite(stake) || stake < 1 || stake > MAX_STAKE) back(self, `Stake must be between 1 and ${MAX_STAKE} credits.`);
+
+  let invitedId: string | null = null;
+  if (to) {
+    const [u] = await sql`select id from users where lower(username) = lower(${to})`;
+    if (!u) back(self, 'That player does not exist.');
+    if (u.id === me.id) back(self, "You can't challenge yourself.");
+    invitedId = u.id;
+  }
+
+  const id = await sql.begin(async (tx) => {
+    const [u] = await tx`select balance from users where id = ${me.id} for update`;
+    if (u.balance < stake) return null;
+    const [c] = await tx`
+      insert into challenges (creator_id, invited_id, game, mode, rules, stake)
+      values (${me.id}, ${invitedId}, ${game}, ${mode}, ${rules}, ${stake})
+      returning id`;
+    await tx`update users set balance = balance - ${stake} where id = ${me.id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${c.id}, ${-stake}, 'escrow')`;
+    return c.id as string;
+  });
+  if (!id) back(self, 'Not enough credits for that stake.');
+  revalidatePath('/');
+  redirect(`/c/${id}`);
+}
+
+export async function acceptChallenge(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select * from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'open') return 'This challenge is no longer open.';
+    if (c.creator_id === me.id) return "You can't accept your own challenge.";
+    if (c.invited_id && c.invited_id !== me.id) return 'This challenge was sent to someone else.';
+    const [u] = await tx`select balance from users where id = ${me.id} for update`;
+    if (u.balance < c.stake) return 'Not enough credits to match this stake.';
+    await tx`update users set balance = balance - ${c.stake} where id = ${me.id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${id}, ${-c.stake}, 'escrow')`;
+    await tx`update challenges set opponent_id = ${me.id}, status = 'accepted', accepted_at = now() where id = ${id}`;
+    return null;
+  });
+  if (err) back(`/c/${id}`, err);
+  revalidatePath(`/c/${id}`);
+  redirect(`/c/${id}`);
+}
+
+export async function cancelChallenge(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select * from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'open' || c.creator_id !== me.id) return 'Only an open challenge you created can be cancelled.';
+    await tx`update challenges set status = 'cancelled' where id = ${id}`;
+    await tx`update users set balance = balance + ${c.stake} where id = ${me.id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${id}, ${c.stake}, 'refund')`;
+    return null;
+  });
+  if (err) back(`/c/${id}`, err);
+  revalidatePath(`/c/${id}`);
+  redirect(`/c/${id}`);
+}
+
+type ChallengeLite = { id: string; stake: number; creator_id: string; opponent_id: string };
+
+async function settle(tx: TransactionSql, c: ChallengeLite, winnerId: string) {
+  const pot = c.stake * 2;
+  const rake = Math.floor((pot * RAKE_PERCENT) / 100);
+  const payout = pot - rake;
+  await tx`update challenges set status = 'settled', winner_id = ${winnerId}, rake = ${rake}, settled_at = now() where id = ${c.id}`;
+  await tx`update users set balance = balance + ${payout} where id = ${winnerId}`;
+  await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${winnerId}, ${c.id}, ${payout}, 'payout')`;
+
+  // Referral reward: paid to both sides once the referred player finishes a first match.
+  for (const pid of [c.creator_id, c.opponent_id]) {
+    const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
+    if (p?.referred_by && !p.referral_paid) {
+      await tx`update users set referral_paid = true, balance = balance + ${REFERRAL_CREDITS} where id = ${p.id}`;
+      await tx`update users set balance = balance + ${REFERRAL_CREDITS} where id = ${p.referred_by}`;
+      await tx`insert into ledger (user_id, challenge_id, amount, kind) values
+        (${p.id}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus'),
+        (${p.referred_by}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus')`;
+    }
+  }
+}
+
+export async function reportResult(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const outcome = str(form, 'outcome'); // 'won' | 'lost'
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select * from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'accepted') return 'This match is not waiting for results.';
+    const isCreator = c.creator_id === me.id;
+    const isOpponent = c.opponent_id === me.id;
+    if (!isCreator && !isOpponent) return 'Only the two players can report.';
+    const other = isCreator ? c.opponent_id : c.creator_id;
+    const claimed = outcome === 'won' ? me.id : other;
+
+    // Admitting a loss settles immediately.
+    if (outcome === 'lost') {
+      await settle(tx, c as unknown as ChallengeLite, other);
+      return null;
+    }
+    const col = isCreator ? 'creator_report' : 'opponent_report';
+    await tx`update challenges set ${tx(col)} = ${claimed} where id = ${id}`;
+    const otherReport = isCreator ? c.opponent_report : c.creator_report;
+    if (otherReport) {
+      if (otherReport === claimed) await settle(tx, c as unknown as ChallengeLite, claimed);
+      else await tx`update challenges set status = 'disputed' where id = ${id}`;
+    }
+    return null;
+  });
+  if (err) back(`/c/${id}`, err);
+  revalidatePath(`/c/${id}`);
+  redirect(`/c/${id}`);
+}
+
+export async function resolveDispute(form: FormData) {
+  const me = await requireUser();
+  if (!isAdmin(me)) back('/', 'Admins only.');
+  const id = str(form, 'id');
+  const winnerId = str(form, 'winner_id');
+  const voidMatch = form.get('void') === '1';
+  await sql.begin(async (tx) => {
+    const [c] = await tx`select * from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'disputed') return;
+    if (voidMatch) {
+      await tx`update challenges set status = 'cancelled', settled_at = now() where id = ${id}`;
+      for (const pid of [c.creator_id, c.opponent_id]) {
+        await tx`update users set balance = balance + ${c.stake} where id = ${pid}`;
+        await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${pid}, ${id}, ${c.stake}, 'refund')`;
+      }
+    } else if (winnerId === c.creator_id || winnerId === c.opponent_id) {
+      await settle(tx, c as unknown as ChallengeLite, winnerId);
+    }
+  });
+  revalidatePath('/admin');
+  redirect('/admin');
+}

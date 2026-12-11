@@ -1,26 +1,25 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: #0b0d12;
+  --color-panel: #141821;
+  --color-line: #232a37;
+  --color-muted: #8b95a7;
+  --color-brand: #22c55e;
+  --color-brand-dark: #16a34a;
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: #e6e9ef;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+@utility btn { @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition; }
+@utility btn-primary { @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition bg-brand text-black hover:bg-brand-dark; }
+@utility btn-ghost { @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition border border-line text-white hover:bg-panel; }
+@utility btn-danger { @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold transition border border-red-500/50 text-red-300 hover:bg-red-500/10; }
+@utility card { @apply rounded-xl border border-line bg-panel p-4; }
+@utility input { @apply w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand; }
+@utility label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted; }

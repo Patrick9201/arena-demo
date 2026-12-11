@@ -1,0 +1,61 @@
+-- Arena demo schema (play credits only, no real money)
+create extension if not exists pgcrypto;
+
+create table if not exists users (
+  id uuid primary key default gen_random_uuid(),
+  username text not null unique,
+  password_hash text not null,
+  bio text not null default '',
+  show_amounts boolean not null default false,
+  balance integer not null default 0 check (balance >= 0),
+  referred_by uuid references users(id),
+  referral_paid boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists users_username_lower on users (lower(username));
+
+create table if not exists sessions (
+  token text primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  expires_at timestamptz not null
+);
+
+create table if not exists follows (
+  follower_id uuid not null references users(id) on delete cascade,
+  followee_id uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower_id, followee_id),
+  check (follower_id <> followee_id)
+);
+
+create table if not exists challenges (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references users(id),
+  opponent_id uuid references users(id),
+  invited_id uuid references users(id),
+  game text not null,
+  mode text not null default '',
+  rules text not null default '',
+  stake integer not null check (stake > 0),
+  status text not null default 'open'
+    check (status in ('open','accepted','disputed','settled','cancelled')),
+  creator_report uuid references users(id),
+  opponent_report uuid references users(id),
+  winner_id uuid references users(id),
+  rake integer not null default 0,
+  created_at timestamptz not null default now(),
+  accepted_at timestamptz,
+  settled_at timestamptz
+);
+create index if not exists challenges_status on challenges (status, created_at desc);
+
+-- Every credit movement is recorded here. balance on users is the running total.
+create table if not exists ledger (
+  id bigserial primary key,
+  user_id uuid not null references users(id),
+  challenge_id uuid references challenges(id),
+  amount integer not null,
+  kind text not null check (kind in ('signup_bonus','referral_bonus','escrow','refund','payout')),
+  created_at timestamptz not null default now()
+);
+create index if not exists ledger_user on ledger (user_id, created_at desc);
