@@ -18,6 +18,16 @@ export const GAMES = [
   'Rocket League',
   'Fortnite',
 ];
+/** Every game a challenge can be for, grouped for the picker. Video games stay first (and in GAMES for the
+ * waitlist). No poker, casino or chance-only games: Rematchr is for games of skill. */
+export const GAME_CATEGORIES: { name: string; games: string[] }[] = [
+  { name: 'Video games', games: GAMES },
+  { name: 'Bar games', games: ['Pool', 'Darts', 'Beer pong', 'Shuffleboard'] },
+  { name: 'Backyard', games: ['Cornhole', 'Spikeball', 'KanJam', 'Horseshoes', 'Dye'] },
+  { name: 'Court and field', games: ['Pickleball', 'Basketball', 'Tennis', 'Golf', 'Softball', 'Hockey'] },
+  { name: 'Board and card', games: ['Chess', 'Monopoly', 'Catan', 'Spades', 'Euchre'] },
+];
+export const ALL_GAMES = GAME_CATEGORIES.flatMap((c) => c.games);
 export const ADMIN_USERNAMES = (process.env.ADMIN_USERNAMES || '')
   .split(',')
   .map((s) => s.trim().toLowerCase())

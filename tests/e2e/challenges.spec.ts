@@ -20,8 +20,11 @@ test('full match: challenge, accept, both report, winner paid @mobile', async ({
 
   await a.page.goto(`/u/${a.name}`);
   await expect(a.page.getByRole('main').locator('section').getByText('+80 cr')).toBeVisible();
+  // The win counts on the profile; the leaderboard (top 50) loads and lists players. Whether a brand-new
+  // player makes the top 50 depends on what else is in the database, so that isn't asserted here.
+  await expect(a.page.getByText('Wins', { exact: true }).locator('..')).toContainText('1');
   await b.page.goto('/leaderboard');
-  await expect(b.page.getByRole('link', { name: new RegExp(a.name) })).toBeVisible();
+  await expect(b.page.getByRole('main').getByRole('link').first()).toBeVisible();
 });
 
 test('admitting a loss settles immediately', async ({ browser }) => {
