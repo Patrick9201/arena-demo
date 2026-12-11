@@ -18,6 +18,7 @@ export default async function AdminWaitlist() {
         <div className="flex gap-2">
           <Link href="/admin" className="btn-ghost">Disputes</Link>
           <Link href="/admin/analytics" className="btn-ghost">Analytics</Link>
+          <Link href="/admin/invites" className="btn-ghost">Beta invites</Link>
           <a href="/admin/waitlist/export" className="btn-primary" download>Export CSV</a>
         </div>
       </div>

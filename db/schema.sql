@@ -120,6 +120,18 @@ create table if not exists waitlist_views (
 );
 create index if not exists waitlist_views_created on waitlist_views (created_at);
 
+-- Private beta (Pat hands out codes himself). Invite-only signup is a switch on /admin/invites.
+create table if not exists app_settings (
+  key text primary key,
+  value text not null
+);
+create table if not exists beta_invites (
+  code text primary key,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  used_by uuid unique references users(id) on delete set null,
+  used_at timestamptz
+
 -- Direct messages between players. Only friends (mutual follows) and past opponents can message.
 create table if not exists messages (
   id bigserial primary key,
