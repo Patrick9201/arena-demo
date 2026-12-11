@@ -43,7 +43,18 @@ export async function adminPage(browser: Browser) {
   await page.fill('#password', PASSWORD);
   await page.click('button:has-text("Log in")');
   await page.waitForLoadState('networkidle');
-  if (page.url().includes('/login')) await signup(page, name);
+  if (page.url().includes('/login')) {
+    // First use on a fresh database. Another worker may create it at the same moment,
+    // so if the name is taken by then, just log in.
+    await page.goto('/signup');
+    await page.fill('#username', name);
+    await page.fill('#password', PASSWORD);
+    await page.check('input[name=age]');
+    await page.click('button:has-text("Sign up")');
+    await page.waitForLoadState('networkidle');
+    if (page.url().includes('/signup')) await login(page, name);
+  }
+  await expect(page).toHaveURL(/\/$/);
   return page;
 }
 
