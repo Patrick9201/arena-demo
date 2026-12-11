@@ -274,3 +274,11 @@ export async function rosterFor(challengeId: string) {
     where mp.challenge_id = ${challengeId}
     order by mp.team, (mp.user_id in (c.creator_id, c.opponent_id)) desc, mp.joined_at`;
 }
+
+/** True when any player in the match turned off "Show amounts" in Settings. */
+export async function amountsHidden(challengeId: string) {
+  const [r] = await sql<{ hidden: boolean }[]>`
+    select coalesce(bool_or(not u.show_amounts), false) as hidden
+    from match_players mp join users u on u.id = mp.user_id where mp.challenge_id = ${challengeId}`;
+  return r?.hidden ?? false;
+}

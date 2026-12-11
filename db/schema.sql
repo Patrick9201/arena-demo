@@ -163,3 +163,38 @@ create table if not exists beta_invites (
   used_by uuid unique references users(id) on delete set null,
   used_at timestamptz
 );
+
+-- Direct messages between players. Only friends (mutual follows) and past opponents can message.
+create table if not exists messages (
+  id bigserial primary key,
+  sender_id uuid not null references users(id) on delete cascade,
+  recipient_id uuid not null references users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  check (sender_id <> recipient_id)
+);
+create index if not exists messages_recipient_unread on messages (recipient_id) where read_at is null;
+create index if not exists messages_pair on messages (least(sender_id, recipient_id), greatest(sender_id, recipient_id), id desc);
+
+-- A block stops messages both ways.
+create table if not exists blocks (
+  blocker_id uuid not null references users(id) on delete cascade,
+  blocked_id uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
+
+-- Players can report abusive messages; admins review them at /admin/reports.
+create table if not exists reports (
+  id bigserial primary key,
+  reporter_id uuid not null references users(id) on delete cascade,
+  reported_id uuid not null references users(id) on delete cascade,
+  reason text not null,
+  details text not null default '',
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  check (reporter_id <> reported_id)
+);
+create index if not exists reports_open on reports (created_at) where resolved_at is null;

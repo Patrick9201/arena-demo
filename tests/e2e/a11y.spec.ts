@@ -20,7 +20,7 @@ test('public pages are accessible @mobile', async ({ page }) => {
 
 test('player pages are accessible @mobile', async ({ browser }) => {
   const { page, name } = await newPlayer(browser, 'ax');
-  for (const p of ['/', '/challenges', '/challenges/new', `/u/${name}`, `/q/${name}`, '/wallet', '/invite', '/settings', '/players'])
+  for (const p of ['/', '/challenges', '/challenges/new', `/u/${name}`, `/q/${name}`, '/wallet', '/invite', '/settings', '/players', '/messages', '/friends'])
     await scan(page, p);
 });
 
@@ -73,4 +73,18 @@ test('first Tab offers "Skip to content", and inline links are underlined (#16) 
   await expect(page).toHaveURL(/#main$/);
   const login = page.getByRole('main').getByRole('link', { name: 'Log in' });
   await expect(login).toHaveCSS('text-decoration-line', 'underline');
+});
+
+test('a conversation page is accessible @mobile', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const a = await newPlayer(browser, 'axm');
+  const b = await newPlayer(browser, 'axn');
+  const url = await createChallenge(a.page, { to: b.name, stake: 10 });
+  await accept(b.page, url);
+  await report(b.page, url, 'lost'); // past opponents can message once a match is finished
+  await b.page.goto(`/messages/${a.name}`);
+  await b.page.fill('#body', 'gg');
+  await b.page.click('button:has-text("Send")');
+  await scan(b.page, `/messages/${a.name}`);
+  await scan(a.page, '/messages');
 });

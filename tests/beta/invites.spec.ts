@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { adminPage, balance, PASSWORD, tag } from '../helpers';
+import { accept, adminPage, balance, createChallenge, PASSWORD, PNG, report, tag, upload } from '../helpers';
 
 // Runs after the desktop and mobile suites (its own project), because invite-only
 // mode is site-wide and would block the other tests' sign-ups.
@@ -95,4 +95,67 @@ test('admin can delete an unused code; invites page is admin only', async ({ bro
   await player.goto('/admin/invites');
   await expect(player.getByText(/could not be found|not found|404/i).first()).toBeVisible();
   await expect(player.getByRole('heading', { name: 'Beta invites' })).toBeHidden();
+});
+
+// Dress rehearsal of the private beta tester script (docs: Rematchr private beta kit).
+// Two testers join with their own codes, then play a 1v1, a dispute and a rematch.
+test('beta rehearsal: two testers run the whole script and the admin page tracks them', async ({ browser }) => {
+  await setMode(true);
+  const codeA = await makeCode(tag('pa'));
+  const codeB = await makeCode(tag('pb'));
+  expect(codeA).not.toBe(codeB);
+
+  // 1. Sign up from the link: the code is already filled in.
+  const a = { page: await (await browser.newContext()).newPage(), name: tag('ta') };
+  const b = { page: await (await browser.newContext()).newPage(), name: tag('tb') };
+  for (const [t, code] of [[a, codeA], [b, codeB]] as const) {
+    await t.page.goto(`/signup?invite=${code}`);
+    await expect(t.page.locator('#invite')).toHaveValue(code);
+    await t.page.fill('#username', t.name);
+    await t.page.fill('#password', PASSWORD);
+    await t.page.check('input[name=age]');
+    await t.page.click('button:has-text("Sign up")');
+    await expect(t.page).toHaveURL(/\/$/);
+    expect(await balance(t.page)).toBe(1000);
+  }
+
+  // 2. A 1v1: a wins 50.
+  const m1 = await createChallenge(a.page, { to: b.name, stake: 50 });
+  await accept(b.page, m1);
+  await report(a.page, m1, 'won');
+  await report(b.page, m1, 'lost');
+  expect(await balance(a.page)).toBe(1040);
+  expect(await balance(b.page)).toBe(950);
+
+  // 4. A dispute: both claim the win, both upload proof, the admin gives it to b.
+  const m2 = await createChallenge(b.page, { to: a.name, stake: 20 });
+  await accept(a.page, m2);
+  await report(a.page, m2, 'won');
+  await report(b.page, m2, 'won');
+  await expect(b.page.getByText('reported different winners')).toBeVisible();
+  await upload(a.page, m2, { name: 'a.png', mimeType: 'image/png', buffer: PNG });
+  await upload(b.page, m2, { name: 'b.png', mimeType: 'image/png', buffer: PNG });
+  await admin.goto('/admin');
+  const card = admin.locator('.card', { hasText: `${b.name} vs ${a.name}` });
+  await card.getByRole('button', { name: `${b.name} won` }).click();
+  await expect(admin.locator('.card', { hasText: `${b.name} vs ${a.name}` })).toHaveCount(0);
+  expect(await balance(b.page)).toBe(950 - 20 + 36);
+
+  // 5. Rematch: a runs back the dispute match, b accepts, a wins.
+  await a.page.goto(m2);
+  await a.page.click('button:has-text("Run it back")');
+  await a.page.waitForURL((u) => /\/c\/[0-9a-f-]{36}$/.test(u.pathname) && u.href !== m2);
+  const m3 = a.page.url();
+  await accept(b.page, m3);
+  await report(b.page, m3, 'lost');
+  await a.page.goto(m3);
+  await expect(a.page.getByTestId('rivalry')).toContainText(`${a.name} leads the series 2-1`);
+
+  // Pat's beta page shows both testers' activity.
+  await admin.goto('/admin/invites');
+  for (const t of [a, b]) {
+    const row = admin.getByTestId('invite-row').filter({ has: admin.getByRole('link', { name: t.name, exact: true }) });
+    await expect(row.locator('td').nth(4)).toHaveText('3'); // matches
+    await expect(row.locator('td').nth(5)).toHaveText('1'); // disputes
+  }
 });

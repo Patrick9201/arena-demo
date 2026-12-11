@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { signup } from '@/lib/actions';
 import ErrorBanner from '@/components/ErrorBanner';
-import { REFERRAL_CREDITS, SIGNUP_CREDITS } from '@/lib/config';
+import { REFERRAL_CREDITS, REFERRAL_MIN_MATCHES, SIGNUP_CREDITS } from '@/lib/config';
 import { inviteOnly } from '@/lib/beta';
 
 export default async function Signup({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -15,7 +15,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
       <h1 className="mb-1 text-2xl font-black">Create your account</h1>
       <p className="mb-6 text-sm text-muted">
         You start with {SIGNUP_CREDITS.toLocaleString()} free play credits.
-        {ref && <> Invited by <b className="text-white">{ref}</b>: you both get {REFERRAL_CREDITS} more after your first match.</>}
+        {ref && <> Invited by <b className="text-white">{ref}</b>: you both get {REFERRAL_CREDITS} more after your first {REFERRAL_MIN_MATCHES} matches.</>}
       </p>
       {needsCode && <p className="mb-4 text-sm text-muted">Rematchr is in a private test. You need an invite code to join.</p>}
       <ErrorBanner error={sp.error} />

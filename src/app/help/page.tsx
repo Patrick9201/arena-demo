@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { APP_NAME, MAX_STAKE, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS, SUPPORT_EMAIL, DISCORD_URL } from '@/lib/config';
+import { APP_NAME, MAX_STAKE, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, SUPPORT_EMAIL, DISCORD_URL } from '@/lib/config';
 
 export const metadata: Metadata = { title: `Help and FAQ – ${APP_NAME}` };
 
 const FAQ: { q: string; a: React.ReactNode }[] = [
   { q: `What is ${APP_NAME}?`, a: <>A place to challenge friends and other players to console matches, put play credits on the line, and build a win/loss record. 1v1s work today, and squad vs squad team matches are coming next.</> },
   { q: 'Is this real money?', a: <>No. This demo uses play credits only. They can&apos;t be bought, sold, withdrawn or swapped for anything of value.</> },
-  { q: 'How do I get credits?', a: <>You get {SIGNUP_CREDITS.toLocaleString()} free credits when you sign up. Win matches to earn more, or <Link href="/invite" className="text-brand">invite friends</Link>: you both get {REFERRAL_CREDITS} credits once they finish their first match.</> },
+  { q: 'How do I get credits?', a: <>You get {SIGNUP_CREDITS.toLocaleString()} free credits when you sign up. Win matches to earn more, or <Link href="/invite" className="text-brand">invite friends</Link>: you both get {REFERRAL_CREDITS} credits once they finish {REFERRAL_MIN_MATCHES} matches of {REFERRAL_MIN_STAKE}+ credits against {REFERRAL_MIN_OPPONENTS} different players (not you).</> },
   { q: 'How does a challenge work?', a: <>Pick a game, mode and entry (up to {MAX_STAKE} credits), and either send it to a player or leave it open. Your entry is held when you create it. When someone accepts, their entry is held too. Play the match, then both report the result.</> },
   { q: 'How much does the winner get?', a: <>Both entries, minus a {RAKE_PERCENT}% demo fee. For example, two 100-credit entries pay the winner 180.</> },
   { q: 'Can I cancel a challenge?', a: <>Yes, while it&apos;s still open and nobody has accepted it. Your entry comes straight back.</> },

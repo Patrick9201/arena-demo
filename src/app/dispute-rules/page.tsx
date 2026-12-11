@@ -36,7 +36,7 @@ export default function DisputeRules() {
 
       <h2>Outcomes</h2>
       <ul>
-        <li><b>Win awarded:</b> the winner gets the pot minus the demo fee, the same as a normal settle.</li>
+        <li><b>Win awarded:</b> the winner gets both entries minus the demo fee, the same as a normal settle.</li>
         <li><b>Void:</b> both players get their entry back.</li>
         <li>Faked proof, or a false &quot;I won&quot; report, can lead to penalties under the <Link href="/fair-play" className="text-brand">Fair Play rules</Link>.</li>
       </ul>

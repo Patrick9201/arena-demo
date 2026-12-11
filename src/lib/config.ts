@@ -1,6 +1,12 @@
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'Rematchr';
 export const SIGNUP_CREDITS = 1000;
 export const REFERRAL_CREDITS = 100;
+/** Anti-farming: a referral reward needs a real match (this stake or more), and caps per inviter per day. */
+export const REFERRAL_MIN_STAKE = 25;
+/** Referral reward waits until the new player finishes this many qualifying matches against this many different opponents. */
+export const REFERRAL_MIN_MATCHES = 3;
+export const REFERRAL_MIN_OPPONENTS = 2;
+export const REFERRAL_MAX_PER_DAY = 5;
 export const RAKE_PERCENT = 10;
 export const MAX_STAKE = 500;
 export const GAMES = [

@@ -9,7 +9,7 @@ import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
-import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS, STALE_MATCH_HOURS } from './config';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -87,7 +87,7 @@ export async function login(form: FormData) {
 
 export async function logout() {
   await destroySession();
-  redirect('/');
+  redirect('/waitlist');
 }
 
 export async function updateSettings(form: FormData) {
@@ -252,15 +252,34 @@ async function settle(tx: TransactionSql, c: ChallengeLite, winnerCaptainId: str
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${r.user_id}, ${c.id}, ${each}, 'payout')`;
   }
 
-  // Referral reward: paid to both sides once the referred player finishes a first match.
-  for (const { user_id: pid } of roster) {
-    const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
-    if (p?.referred_by && !p.referral_paid) {
+  // Referral reward: paid to both sides once the referred player has really started playing.
+  // Anti-farming (#12): the player needs REFERRAL_MIN_MATCHES finished matches of at least REFERRAL_MIN_STAKE
+  // credits against REFERRAL_MIN_OPPONENTS different opponents. Matches the inviter played in, and opponents
+  // the same inviter brought in, don't count. An inviter earns at most REFERRAL_MAX_PER_DAY rewards in 24 hours.
+  // Until all of that holds, the reward waits.
+  if (c.stake >= REFERRAL_MIN_STAKE) {
+    for (const { user_id: pid } of roster) {
+      const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
+      if (!p?.referred_by || p.referral_paid) continue;
+      const inviter = p.referred_by;
+      const [q] = await tx`
+        select count(distinct c2.id)::int as matches, count(distinct op.user_id)::int as opponents
+        from match_players me
+        join challenges c2 on c2.id = me.challenge_id and c2.status = 'settled' and c2.stake >= ${REFERRAL_MIN_STAKE}
+        join match_players op on op.challenge_id = c2.id and op.team <> me.team
+        join users ou on ou.id = op.user_id
+        where me.user_id = ${pid} and op.user_id <> ${inviter} and ou.referred_by is distinct from ${inviter}
+          and not exists (select 1 from match_players x where x.challenge_id = c2.id and x.user_id = ${inviter})`;
+      if (q.matches < REFERRAL_MIN_MATCHES || q.opponents < REFERRAL_MIN_OPPONENTS) continue;
+      const [{ n }] = await tx`select count(*)::int as n from users
+        where referred_by = ${inviter} and referral_paid
+          and id in (select user_id from ledger where kind = 'referral_bonus' and created_at > now() - interval '24 hours')`;
+      if (n >= REFERRAL_MAX_PER_DAY) continue;
       await tx`update users set referral_paid = true, balance = balance + ${REFERRAL_CREDITS} where id = ${p.id}`;
-      await tx`update users set balance = balance + ${REFERRAL_CREDITS} where id = ${p.referred_by}`;
+      await tx`update users set balance = balance + ${REFERRAL_CREDITS} where id = ${inviter}`;
       await tx`insert into ledger (user_id, challenge_id, amount, kind) values
         (${p.id}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus'),
-        (${p.referred_by}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus')`;
+        (${inviter}, ${c.id}, ${REFERRAL_CREDITS}, 'referral_bonus')`;
     }
   }
 }
