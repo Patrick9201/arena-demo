@@ -251,6 +251,31 @@ export async function resolveDispute(form: FormData) {
   redirect('/admin');
 }
 
+/* ---------- Rematch ---------- */
+
+/** One tap "run it back": a new challenge to the same opponent with the same game, mode and rules,
+ *  at the same or double the credits. Goes through createChallenge so escrow and ledger rules stay in one place. */
+export async function rematch(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const double = form.get('double') === '1';
+  const [c] = /^[0-9a-f-]{36}$/i.test(id)
+    ? await sql`
+        select c.game, c.mode, c.rules, c.stake, c.status, c.creator_id, c.opponent_id, cu.username as creator_name, ou.username as opponent_name
+        from challenges c join users cu on cu.id = c.creator_id left join users ou on ou.id = c.opponent_id
+        where c.id = ${id}`
+    : [];
+  if (!c || c.status !== 'settled') back(`/c/${id}`, 'You can only rematch a finished match.');
+  if (c.creator_id !== me.id && c.opponent_id !== me.id) back(`/c/${id}`, 'Only the two players can start a rematch.');
+  const next = new FormData();
+  next.set('to', c.creator_id === me.id ? c.opponent_name : c.creator_name);
+  next.set('game', c.game);
+  next.set('mode', c.mode);
+  next.set('rules', c.rules);
+  next.set('stake', String(Math.min(MAX_STAKE, double ? c.stake * 2 : c.stake)));
+  return createChallenge(next);
+}
+
 /* ---------- Match proof ---------- */
 
 /** Detect the real image type from the file's first bytes; never trust the browser's label. */

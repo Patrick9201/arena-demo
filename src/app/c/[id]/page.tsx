@@ -1,13 +1,18 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser, isAdmin } from '@/lib/auth';
-import { getChallenge, proofsFor } from '@/lib/queries';
+import { getChallenge, headToHead, proofsFor } from '@/lib/queries';
+import Rivalry from '@/components/Rivalry';
+import KnowYourOpponent from '@/components/KnowYourOpponent';
+import { trustFor } from '@/lib/badges';
 import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
 import XboxBadge from '@/components/XboxBadge';
 import CopyLink from '@/components/CopyLink';
+import MatchSteps from '@/components/MatchSteps';
+import AutoRefresh from '@/components/AutoRefresh';
 import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT } from '@/lib/config';
 
 type Props = {
@@ -48,11 +53,15 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const canSeeProof = isPlayer || isAdmin(me);
   const proofs = canSeeProof && c.status !== 'open' ? await proofsFor(c.id) : [];
   const myProofs = proofs.filter((p) => p.user_id === me?.id).length;
+  const h2h = c.opponent_id && c.status !== 'cancelled' ? await headToHead(c.creator_id, c.opponent_id) : null;
+  const sideIds = [c.creator_id, c.opponent_id ?? c.invited_id].filter((x): x is string => !!x);
+  const trust = await trustFor(sideIds);
   const canAddProof = isPlayer && (c.status === 'accepted' || c.status === 'disputed') && myProofs < PROOF_MAX_PER_PLAYER;
 
   return (
     <div className="space-y-6">
       <ErrorBanner error={error} />
+      {(isPlayer || canAccept) && ['open', 'accepted', 'disputed'].includes(c.status) && <AutoRefresh />}
       <div className="card">
         <div className="flex items-center justify-between text-xs text-muted">
           <span>{c.game}{c.mode ? ` · ${c.mode}` : ''}</span>
@@ -65,6 +74,8 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>
+      {c.status === 'open' && <KnowYourOpponent players={sideIds.map((x) => trust.get(x)).filter((t) => !!t)} />}
+      <MatchSteps c={c} viewerId={me?.id ?? null} />
 
       {c.status === 'settled' && (
         <div className="card border-brand/50 text-center">
@@ -125,6 +136,16 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
       )}
       {c.status === 'accepted' && !isPlayer && <div className="card text-center text-muted">Match in progress.</div>}
+      {h2h && c.opponent_name && (
+        <Rivalry
+          h={h2h}
+          a={{ id: c.creator_id, name: c.creator_name }}
+          b={{ id: c.opponent_id!, name: c.opponent_name }}
+          challengeId={c.id}
+          credits={c.stake}
+          canRematch={c.status === 'settled' && isPlayer}
+        />
+      )}
 
       {canSeeProof && c.status !== 'open' && (c.status !== 'cancelled' || proofs.length > 0) && (
         <div className="card space-y-3">
