@@ -9,10 +9,10 @@ import { oswald, rubik } from './fonts';
 
 export const metadata: Metadata = {
   title: 'Rematchr – fair fights, paid fast',
-  description: 'Challenge anyone 1v1 in the games you already play. Lock in, play, get paid. Join the waitlist for early access.',
+  description: 'Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Lock in, play, get paid. Join the waitlist for early access.',
   openGraph: {
     title: 'Rematchr – fair fights, paid fast',
-    description: 'Challenge anyone 1v1 in the games you already play. Join the waitlist for early access.',
+    description: 'Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Join the waitlist for early access.',
     type: 'website',
   },
   twitter: { card: 'summary_large_image', site: '@PlayRematchr', title: 'Rematchr – fair fights, paid fast' },
@@ -89,7 +89,7 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
               Fair fights.<br /><span className="lime">Paid fast.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/75 sm:text-xl">
-              Challenge anyone 1v1 in the games you already play. Lock it in, run it, and get paid the moment the match settles.
+              Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Lock it in, run it, and get paid the moment the match settles.
               No more &ldquo;I&apos;ll send it later.&rdquo;
             </p>
             <p className="mt-6 text-sm text-white/60"><Suspense fallback={<span>Early access is opening soon.</span>}><Counter /></Suspense></p>
