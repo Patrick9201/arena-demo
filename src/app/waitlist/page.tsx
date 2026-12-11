@@ -148,7 +148,8 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
       {/* Referral */}
       <section className="mx-auto max-w-6xl px-5 py-20">
         <div className="relative overflow-hidden rounded-2xl bg-[#C6F432] p-8 text-[#121314] sm:p-12">
-          <div aria-hidden="true" className="display pointer-events-none absolute -bottom-6 -right-2 select-none text-[9rem] font-bold leading-none opacity-10 sm:text-[12rem]">+{WAITLIST_BOOST}</div>
+          {/* Decorative "+5": drawn with CSS content so it isn't page text (screen readers and contrast checks skip it, #16). */}
+          <div aria-hidden="true" data-boost={`+${WAITLIST_BOOST}`} className="display pointer-events-none absolute -bottom-6 -right-2 select-none text-[9rem] font-bold leading-none opacity-10 before:content-[attr(data-boost)] sm:text-[12rem]" />
           <h2 className="display max-w-2xl text-4xl font-bold sm:text-5xl">Bring your squad. Skip the line.</h2>
           <p className="mt-4 max-w-xl text-lg">Every friend who joins with your link moves you up {WAITLIST_BOOST} spots. The best callouts get in first.</p>
           <a href="#join" className="mt-8 inline-flex items-center justify-center rounded-lg bg-[#121314] px-6 py-3.5 font-semibold uppercase tracking-wider text-[#C6F432] transition hover:bg-black">Get my link</a>

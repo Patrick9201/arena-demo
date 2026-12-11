@@ -7,7 +7,7 @@ import { accept, createChallenge, newPlayer, report } from '../helpers';
 async function scan(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState('networkidle');
-  const r = await new AxeBuilder({ page }).exclude('[aria-hidden="true"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const bad = r.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${path}: ${v.id} (${v.impact}) ${v.help} -> ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
