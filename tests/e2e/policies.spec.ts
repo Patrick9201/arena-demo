@@ -44,3 +44,11 @@ test('signup links to the terms', async ({ page }) => {
   await page.getByRole('main').getByRole('link', { name: 'Terms' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeVisible();
 });
+
+test('help explains how to report and block a player', async ({ page }) => {
+  await page.goto('/help');
+  await page.getByText('How do I stop someone messaging me?').click();
+  await expect(page.getByText(/tap Block/).first()).toBeVisible();
+  await page.getByText('Someone is cheating or abusive. What do I do?').click();
+  await expect(page.getByText(/tap Report/).first()).toBeVisible();
+});

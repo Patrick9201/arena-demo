@@ -15,7 +15,8 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
   { q: 'What counts as proof?', a: <>A clear screenshot of the final result screen showing both gamertags and the score. JPG, PNG or WebP, up to 3 per player per match.</> },
   { q: 'Can other people see my credits?', a: <>Not unless you choose to. Turn amounts on or off in <Link href="/settings" className="text-brand">Settings</Link>.</> },
   { q: 'Which games and consoles are supported?', a: <>Any game you and your opponent can both play. The list includes Call of Duty, Halo Infinite, EA SPORTS FC, NBA 2K, Madden NFL, Rocket League and Fortnite. {APP_NAME} isn&apos;t affiliated with Xbox or any publisher.</> },
-  { q: 'Someone is cheating or abusive. What do I do?', a: <>Email {SUPPORT_EMAIL} with their gamertag, the match link and any screenshots. Read the <Link href="/fair-play" className="text-brand">Fair Play rules</Link> for what&apos;s not allowed.</> },
+  { q: 'Someone is cheating or abusive. What do I do?', a: <>Open your chat with them in <Link href="/messages" className="text-brand">Messages</Link> and tap <b>Report</b>, pick a reason and send it. An admin reviews every report. For cheating in a match, also email {SUPPORT_EMAIL} with the match link and any screenshots. Read the <Link href="/fair-play" className="text-brand">Fair Play rules</Link> for what&apos;s not allowed.</> },
+  { q: 'How do I stop someone messaging me?', a: <>Open the chat and tap <b>Block</b>. Neither of you can message the other while the block is on, and you both stop following each other. You can unblock them from the same chat any time.</> },
   { q: 'How do I delete my account or get my data?', a: <>Email {SUPPORT_EMAIL} from any address and include your gamertag. See the <Link href="/privacy" className="text-brand">Privacy Policy</Link>.</> },
   { q: 'I forgot my password.', a: <>Password reset isn&apos;t built yet. Email {SUPPORT_EMAIL} with your gamertag and we&apos;ll help.</> },
 ];
