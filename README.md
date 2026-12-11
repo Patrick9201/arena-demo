@@ -1,4 +1,4 @@
-# Arena (demo)
+# Rematchr (demo)
 
 A play-credit demo of the console challenge platform: accounts, profiles, follows, challenges with escrow,
 result reporting, disputes, wallet history, leaderboard and referral invites. **No real money.** Credits have no cash value.
@@ -19,7 +19,7 @@ You need two free accounts: a Postgres database (Neon or Supabase) and Vercel fo
 4. **Deploy.** At [vercel.com](https://vercel.com), "Add New Project", pick the repo, and add these environment variables:
    - `DATABASE_URL` = your connection string
    - `ADMIN_USERNAMES` = your gamertag (you'll be able to resolve disputes at `/admin`)
-   - `NEXT_PUBLIC_APP_NAME` = the product name (optional, defaults to "Arena")
+   - `NEXT_PUBLIC_APP_NAME` = the product name (optional, defaults to "Rematchr")
 5. Open the Vercel URL, sign up with your gamertag first, then send friends your invite link from the "Invite friends" page.
 
 ## Run it on your computer

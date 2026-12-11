@@ -1,4 +1,4 @@
-export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'Arena';
+export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || 'Rematchr';
 export const SIGNUP_CREDITS = 1000;
 export const REFERRAL_CREDITS = 100;
 export const RAKE_PERCENT = 10;
