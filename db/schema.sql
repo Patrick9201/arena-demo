@@ -72,3 +72,9 @@ create table if not exists proofs (
   created_at timestamptz not null default now()
 );
 create index if not exists proofs_challenge on proofs (challenge_id, created_at);
+
+-- Verified Xbox identity (from Sign in with Xbox). Proves the player owns this gamertag.
+alter table users add column if not exists xbox_xuid text;
+alter table users add column if not exists xbox_gamertag text;
+alter table users add column if not exists xbox_verified_at timestamptz;
+create unique index if not exists users_xbox_xuid on users (xbox_xuid);

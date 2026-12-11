@@ -18,3 +18,5 @@ export const ADMIN_USERNAMES = (process.env.ADMIN_USERNAMES || '')
   .filter(Boolean);
 export const PROOF_MAX_BYTES = 3 * 1024 * 1024;
 export const PROOF_MAX_PER_PLAYER = 3;
+/** Sign in with Xbox: on when a Microsoft app (client) ID is set. */
+export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;

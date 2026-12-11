@@ -19,12 +19,15 @@ export type ChallengeRow = {
   opponent_report: string | null;
   creator_name: string;
   opponent_name: string | null;
+  creator_xbox: string | null;
+  opponent_xbox: string | null;
   invited_name: string | null;
   winner_name: string | null;
 };
 
 const base = () => sql`
   select c.*, cu.username as creator_name, ou.username as opponent_name,
+         cu.xbox_gamertag as creator_xbox, ou.xbox_gamertag as opponent_xbox,
          iu.username as invited_name, wu.username as winner_name
   from challenges c
   join users cu on cu.id = c.creator_id
@@ -77,6 +80,7 @@ export async function disputes() {
 export type Profile = {
   id: string;
   username: string;
+  xbox_gamertag: string | null;
   bio: string;
   show_amounts: boolean;
   balance: number;
@@ -90,7 +94,7 @@ export type Profile = {
 
 export async function getProfile(username: string) {
   const rows = await sql<Profile[]>`
-    select u.id, u.username, u.bio, u.show_amounts, u.balance, u.created_at,
+    select u.id, u.username, u.xbox_gamertag, u.bio, u.show_amounts, u.balance, u.created_at,
       (select count(*)::int from challenges where status = 'settled' and winner_id = u.id) as wins,
       (select count(*)::int from challenges where status = 'settled' and winner_id <> u.id
          and (creator_id = u.id or opponent_id = u.id)) as losses,
