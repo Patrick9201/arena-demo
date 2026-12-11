@@ -6,11 +6,11 @@ test('a challenged player sees it in the nav and a Needs you list, until they ac
   const b = await newPlayer(browser, 'alb');
   await b.page.goto('/');
   await expect(b.page.getByTestId('needs-you')).toHaveCount(0);
-  await expect(b.page.getByRole('banner').getByLabel(/need you/)).toHaveCount(0);
+  await expect(b.page.getByRole('banner').getByRole('link', { name: /needs? you/ })).toHaveCount(0);
 
   const url = await createChallenge(a.page, { to: b.name, game: 'Rocket League', stake: 15 });
   await b.page.goto('/');
-  await expect(b.page.getByRole('banner').getByLabel('1 need you')).toBeVisible();
+  await expect(b.page.getByRole('banner').getByRole('link', { name: 'Matches (1 needs you)' })).toBeVisible();
   const box = b.page.getByTestId('needs-you');
   await expect(box).toContainText(`${a.name} challenged you`);
   await expect(box).toContainText('Rocket League · 15 cr');
@@ -30,7 +30,7 @@ test('a challenged player sees it in the nav and a Needs you list, until they ac
   await expect(b.page.getByTestId('needs-you')).toHaveCount(0);
   await a.page.goto('/');
   await expect(a.page.getByTestId('needs-you')).toHaveCount(0);
-  await expect(a.page.getByRole('banner').getByLabel(/need you/)).toHaveCount(0);
+  await expect(a.page.getByRole('banner').getByRole('link', { name: /needs? you/ })).toHaveCount(0);
 });
 
 test('open challenges to anyone and other players’ invites do not alert you', async ({ browser }) => {
@@ -70,5 +70,30 @@ test('team matches: every player is asked to report until they vote, and a joine
   await x.page.goto('/');
   await expect(x.page.getByTestId('needs-you')).toHaveCount(0);
   await a.page.goto('/');
-  await expect(a.page.getByRole('banner').getByLabel('1 need you')).toBeVisible();
+  await expect(a.page.getByRole('banner').getByRole('link', { name: 'Matches (1 needs you)' })).toBeVisible();
+});
+
+test('after one side reports, the other is asked to confirm; a clash shows as disputed, newest first @mobile', async ({ browser }) => {
+  const a = await newPlayer(browser, 'aca');
+  const b = await newPlayer(browser, 'acb');
+  const older = await createChallenge(a.page, { to: b.name, game: 'Halo Infinite', stake: 10 });
+  await accept(b.page, older);
+  const newer = await createChallenge(a.page, { to: b.name, game: 'Rocket League', stake: 10 });
+  await accept(b.page, newer);
+
+  await report(b.page, newer, 'won');
+  await a.page.goto('/');
+  const box = a.page.getByTestId('needs-you');
+  await expect(box.locator('li')).toHaveCount(2);
+  await expect(box.locator('li').first()).toContainText(`${b.name} says they won. Confirm or dispute`);
+  await expect(box.locator('li').first()).toContainText('Confirm');
+  await expect(box.locator('li').nth(1)).toContainText(`Report your match vs ${b.name}`);
+  await expect(a.page.getByRole('banner').getByRole('link', { name: 'Matches (2 need you)' })).toBeVisible();
+
+  // Both claim the win: the match is disputed and both players see it.
+  await report(a.page, newer, 'won');
+  for (const [p, vs] of [[a, b], [b, a]] as const) {
+    await p.page.goto('/');
+    await expect(p.page.getByTestId('needs-you').locator('li').first()).toContainText(`Your match vs ${vs.name} is disputed`);
+  }
 });
