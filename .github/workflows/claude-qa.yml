@@ -1,0 +1,54 @@
+# Optional AI QA agent. Costs API tokens, so it only runs when you ask:
+#   add the label "qa-agent" to a pull request.
+# It reads the change, writes Playwright tests for any new or changed workflow,
+# runs the suite, and pushes the tests to the PR. Uses Haiku to keep cost low.
+# Needs the Claude GitHub App installed and an ANTHROPIC_API_KEY (or CLAUDE_CODE_OAUTH_TOKEN) secret.
+name: Claude QA agent
+on:
+  pull_request:
+    types: [labeled]
+concurrency:
+  group: claude-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  qa-agent:
+    if: github.event.label.name == 'qa-agent'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: arena
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/arena
+      ADMIN_USERNAMES: qa_admin
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && node scripts/migrate.mjs && npm run build && npx playwright install --with-deps chromium
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: /qa
+          claude_args: >-
+            --model claude-haiku-5-5
+            --max-turns 30
+            --allowedTools "Bash(npm run *),Bash(npx playwright *),Bash(git *),Bash(node scripts/*),Read,Edit,Write,Glob,Grep"

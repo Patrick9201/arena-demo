@@ -1,0 +1,30 @@
+# Free: every night, check the live site loads and the production ledger balances.
+# Set repository secrets PROD_URL, PROD_DATABASE_URL, and optionally QA_USER / QA_PASS.
+name: Nightly live check
+on:
+  schedule:
+    - cron: '0 9 * * *' # 4 AM Eastern
+  workflow_dispatch:
+jobs:
+  live:
+    if: ${{ vars.ENABLE_NIGHTLY == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Smoke test the live site
+        run: npm run qa:smoke
+        env:
+          BASE_URL: ${{ secrets.PROD_URL }}
+          QA_USER: ${{ secrets.QA_USER }}
+          QA_PASS: ${{ secrets.QA_PASS }}
+      - name: Production money integrity
+        run: node scripts/check-ledger.mjs
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}

@@ -1,0 +1,80 @@
+import { expect, type Browser, type Page } from '@playwright/test';
+
+export const PASSWORD = 'password123';
+let n = 0;
+
+/** A unique gamertag per test run (max 20 chars). */
+export function tag(prefix: string) {
+  n += 1;
+  const rnd = Math.random().toString(36).slice(2, 7);
+  return `${prefix}${rnd}${n}`.slice(0, 20);
+}
+
+export async function newPlayer(browser: Browser, prefix = 'p', opts: { ref?: string } = {}) {
+  const page = await (await browser.newContext()).newPage();
+  const name = tag(prefix);
+  await signup(page, name, opts.ref);
+  return { page, name };
+}
+
+export async function signup(page: Page, name: string, ref?: string) {
+  await page.goto(`/signup${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`);
+  await page.fill('#username', name);
+  await page.fill('#password', PASSWORD);
+  await page.check('input[name=age]');
+  await page.click('button:has-text("Sign up")');
+  await expect(page).toHaveURL(/\/$/);
+}
+
+export async function login(page: Page, name: string) {
+  await page.goto('/login');
+  await page.fill('#username', name);
+  await page.fill('#password', PASSWORD);
+  await page.click('button:has-text("Log in")');
+  await expect(page).toHaveURL(/\/$/);
+}
+
+/** Admin account named in ADMIN_USERNAMES (qa_admin by default). Creates it on first use. */
+export async function adminPage(browser: Browser) {
+  const page = await (await browser.newContext()).newPage();
+  const name = process.env.QA_ADMIN || 'qa_admin';
+  await page.goto('/login');
+  await page.fill('#username', name);
+  await page.fill('#password', PASSWORD);
+  await page.click('button:has-text("Log in")');
+  await page.waitForLoadState('networkidle');
+  if (page.url().includes('/login')) await signup(page, name);
+  return page;
+}
+
+export async function balance(page: Page) {
+  await page.goto('/wallet');
+  const text = await page.locator('p.text-4xl').innerText();
+  return Number(text.replace(/[^0-9]/g, ''));
+}
+
+export async function createChallenge(
+  page: Page,
+  opts: { to?: string; game?: string; mode?: string; stake?: number; rules?: string } = {},
+) {
+  await page.goto(`/challenges/new${opts.to ? `?to=${encodeURIComponent(opts.to)}` : ''}`);
+  await page.selectOption('#game', opts.game ?? 'Halo Infinite');
+  if (opts.mode) await page.fill('#mode', opts.mode);
+  if (opts.rules) await page.fill('#rules', opts.rules);
+  await page.fill('#stake', String(opts.stake ?? 100));
+  await page.click('button:has-text("Lock stake")');
+  await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}/);
+  return page.url();
+}
+
+export async function accept(page: Page, url: string) {
+  await page.goto(url);
+  await page.click('button:has-text("Accept")');
+  await expect(page.getByText('Match done? Report the result.')).toBeVisible();
+}
+
+export async function report(page: Page, url: string, outcome: 'won' | 'lost') {
+  await page.goto(url);
+  await page.click(`button:has-text("I ${outcome}")`);
+  await page.waitForLoadState('networkidle');
+}
