@@ -20,7 +20,7 @@ test('public pages are accessible @mobile', async ({ page }) => {
 
 test('player pages are accessible @mobile', async ({ browser }) => {
   const { page, name } = await newPlayer(browser, 'ax');
-  for (const p of ['/', '/challenges', '/challenges/new', `/u/${name}`, '/wallet', '/invite', '/settings', '/players'])
+  for (const p of ['/', '/challenges', '/challenges/new', `/u/${name}`, `/q/${name}`, '/wallet', '/invite', '/settings', '/players'])
     await scan(page, p);
 });
 
