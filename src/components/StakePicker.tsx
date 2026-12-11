@@ -21,12 +21,12 @@ export default function StakePicker({ max, rake, balance, maxTeam = 1, initial =
           ))}
         </select>
         <p className="mt-1 text-xs text-muted">
-          Team match: every player locks the same stake and the winning team splits the pot. The opponent you name captains the other team.
+          Team match: every player puts in the same entry and the winning team splits the prize. The opponent you name captains the other team.
         </p>
       </div>
     )}
     <div>
-      <label className="label" htmlFor="stake">{size > 1 ? 'Credits per player' : 'Credits each'}</label>
+      <label className="label" htmlFor="stake">{size > 1 ? "Each player's entry (credits)" : 'Entry (credits)'}</label>
       <div className="mb-2 flex flex-wrap gap-2">
         {QUICK.filter((q) => q <= max).map((q) => (
           <button

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Browser } from '@playwright/test';
 import { accept, adminPage, createChallenge, newPlayer, report } from '../helpers';
+import { BANNED_COPY } from '../copy-rules';
 
 /**
  * Monkey test: visit every page as a real player would, click every button and
@@ -29,6 +30,7 @@ async function assertHealthy(page: Page, problems: string[], where: string) {
   await page.waitForLoadState('networkidle').catch(() => {});
   const body = (await page.locator('body').innerText().catch(() => '')) || '';
   expect(body, `${where}: crash screen`).not.toMatch(CRASH_TEXT);
+  expect(body.match(BANNED_COPY)?.[0] ?? null, `${where}: banned word on the page (see tests/copy-rules.ts)`).toBeNull();
   expect(problems, `${where}: errors`).toEqual([]);
 }
 
@@ -104,11 +106,11 @@ test('bad input never crashes a form', async ({ browser }) => {
   await a.page.selectOption('#game', 'Fortnite');
   await a.page.fill('#stake', '999999');
   await a.page.locator('#stake').evaluate((el: HTMLInputElement) => el.removeAttribute('max'));
-  await a.page.click('button:has-text("Lock stake")');
-  await assertHealthy(a.page, problems, 'stake too high');
+  await a.page.click('button:has-text("Lock in entry")');
+  await assertHealthy(a.page, problems, 'entry too high');
   await a.page.goto('/challenges/new?to=nobody-here-xyz');
   await a.page.selectOption('#game', 'Fortnite');
-  await a.page.click('button:has-text("Lock stake")');
+  await a.page.click('button:has-text("Lock in entry")');
   await assertHealthy(a.page, problems, 'unknown opponent');
   await a.page.goto('/players?q=%27%22%3B--');
   await assertHealthy(a.page, problems, 'weird search');

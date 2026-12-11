@@ -53,7 +53,7 @@ export default function TeamRoster({ id, teamSize, stake, status, roster, captai
               <form action={acceptChallenge} className="mt-3">
                 <input type="hidden" name="id" value={id} />
                 <input type="hidden" name="team" value={team} />
-                <button className="btn-primary w-full">Join Team {team} · lock {stake} cr</button>
+                <button className="btn-primary w-full">Join Team {team} · {stake} credit entry</button>
               </form>
             )}
             {open && !meId && spots > 0 && (
