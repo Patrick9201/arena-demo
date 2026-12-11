@@ -56,7 +56,7 @@ Three layers, cheapest first:
 | --- | --- | --- | --- |
 | Test suite (`npm run qa`) | 26 browser tests on desktop and phone sizes: accounts, follows, privacy, challenges, cancels, guards, a two-player race, disputes, admin, referrals, proof screenshots. Then the money-integrity checker. | Every push and pull request (`.github/workflows/qa.yml`) | Free |
 | Money-integrity checker (`npm run qa:ledger`) | 9 SQL checks that every balance equals its ledger and every pot pays out to the credit | After every test run, and nightly against production | Free |
-| Nightly live check | Smoke-tests the live site and checks the production ledger | 4 AM Eastern. Turn on by setting repo variable `ENABLE_NIGHTLY=true` and secrets `PROD_URL`, `PROD_DATABASE_URL` (optional `QA_USER`, `QA_PASS`) | Free |
+| Live check | Crawls every page and link on the live site, fails on any crash, slow hang or error; checks the production ledger if `PROD_DATABASE_URL` is set | Every 6 hours, and on demand from the Actions tab | Free |
 | Claude QA agent | Reads a pull request, writes tests for new or changed workflows, runs everything, pushes the tests | Only when you add the `qa-agent` label to a PR (uses Haiku, max 30 turns) | API tokens; needs `ANTHROPIC_API_KEY` secret and the Claude GitHub App |
 
 In Claude Code, the `qa` agent (`.claude/agents/qa.md`) and `/qa` skill do the same thing locally, and `CLAUDE.md` tells Claude to run it after every feature change.
