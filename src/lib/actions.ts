@@ -65,7 +65,7 @@ export async function login(form: FormData) {
 
 export async function logout() {
   await destroySession();
-  redirect('/');
+  redirect('/waitlist');
 }
 
 export async function updateSettings(form: FormData) {

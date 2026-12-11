@@ -129,3 +129,24 @@ test('admin sees the waitlist and exports CSV; players cannot', async ({ browser
   await expect(player.page.getByText(addr)).toBeHidden();
   expect((await player.page.request.get('/admin/waitlist/export')).status()).toBe(404);
 });
+
+test('new visitors at / land on the waitlist with their link details kept; the demo intro is at /demo @mobile', async ({ page }) => {
+  await page.goto('/?utm_source=x&r=abc1234');
+  await expect(page).toHaveURL(/\/waitlist\?utm_source=x&r=abc1234$/);
+  await expect(page.getByRole('form', { name: 'Join the waitlist' })).toBeVisible();
+  await page.getByRole('link', { name: 'Try the free demo' }).last().click();
+  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page.getByRole('link', { name: /free credits/ })).toBeVisible();
+});
+
+test('after joining, one tap shares your link on X or by text', async ({ page }) => {
+  const me = await join(page, { email: email('ws') });
+  const x = await page.getByTestId('share-x').getAttribute('href');
+  expect(x).toMatch(/^https:\/\/x\.com\/intent\/post\?/);
+  expect(decodeURIComponent(x!)).toContain(`r=${me.code}`);
+  expect(decodeURIComponent(x!)).toContain(`#${me.position} in line`);
+  const sms = await page.getByTestId('share-sms').getAttribute('href');
+  expect(sms).toMatch(/^sms:/);
+  expect(decodeURIComponent(sms!)).toContain(`r=${me.code}`);
+  await expect(page.getByTestId('discord')).toHaveAttribute('href', /^https:\/\/discord\.gg\//);
+});

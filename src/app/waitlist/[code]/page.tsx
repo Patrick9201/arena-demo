@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import CopyLink from '@/components/CopyLink';
 import { waitlistStatus } from '@/lib/waitlist';
-import { WAITLIST_BOOST } from '@/lib/config';
+import { DISCORD_URL, WAITLIST_BOOST } from '@/lib/config';
 import { oswald, rubik } from '../fonts';
 
 export const metadata: Metadata = { title: 'Your spot – Rematchr', robots: { index: false } };
@@ -47,9 +47,23 @@ async function Status({ params, searchParams }: Props) {
         <div className="mt-4 flex flex-wrap gap-3 [&_button]:!border-[#C6F432] [&_button]:!text-[#C6F432]">
           <CopyLink path={share} label="Copy my link" text="I'm in line for Rematchr. Join with my link and we both move up:" />
         </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <a href={`https://x.com/intent/post?text=${encodeURIComponent(`I'm #${s.position} in line for @PlayRematchr. Think you can beat me? Get in line and run it back with me:`)}&url=${encodeURIComponent(`${full}&utm_campaign=share_x`)}`}
+            target="_blank" rel="noopener noreferrer" className="lp-btn text-sm" data-testid="share-x">Post on X</a>
+          <a href={`sms:?&body=${encodeURIComponent(`Get on the Rematchr waitlist with my link so I move up. Then we run it back: ${full}&utm_campaign=share_sms`)}`}
+            className="lp-ghost text-sm" data-testid="share-sms">Text a friend</a>
+        </div>
       </div>
+      <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" data-testid="discord"
+        className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-[#5865F2]/50 bg-[#5865F2]/10 p-5 text-left transition hover:border-[#5865F2]">
+        <span>
+          <span className="display block text-2xl font-semibold">Join the Discord</span>
+          <span className="text-sm text-white/65">Find rivals, call people out and get launch news first while you wait.</span>
+        </span>
+        <span aria-hidden="true" className="text-2xl">→</span>
+      </a>
       <p className="mt-8 text-sm text-white/55">
-        Can&apos;t wait? <Link href="/" className="lime underline-offset-4 hover:underline">Try the free play-credit demo</Link> with your friends now.
+        Can&apos;t wait? <Link href="/demo" className="lime underline-offset-4 hover:underline">Try the free play-credit demo</Link> with your friends now.
       </p>
     </>
   );

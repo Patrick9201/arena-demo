@@ -38,3 +38,5 @@ export const US_STATES: [string, string][] = [
 
 /** Sign in with Xbox: on when a Microsoft app (client) ID is set. */
 export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;
+/** Rematchr community Discord (permanent invite). */
+export const DISCORD_URL = 'https://discord.gg/GX79XU5HT4';
