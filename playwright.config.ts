@@ -44,7 +44,7 @@ export default defineConfig({
           reuseExistingServer: !process.env.CI,
           timeout: 60_000,
           env: {
-            ADMIN_USERNAMES: process.env.ADMIN_USERNAMES || 'qa_admin',
+            ADMIN_USERNAMES: [process.env.ADMIN_USERNAMES, process.env.QA_ADMIN || 'qa_admin'].filter(Boolean).join(','),
             ANTHROPIC_BASE_URL: MOCK_CLAUDE,
             ANTHROPIC_API_KEY: 'test-key-not-real',
             XBOX_CLIENT_ID: 'test-xbox-client',
