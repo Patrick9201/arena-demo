@@ -103,5 +103,5 @@ test('a visitor without an account sees sign up on a shared challenge link', asy
   const url = await createChallenge(a.page, { stake: 20 });
   const visitor = await (await browser.newContext()).newPage();
   await visitor.goto(url);
-  await expect(visitor.getByRole('link', { name: 'Sign up to accept' })).toHaveAttribute('href', `/signup?ref=${a.name}`);
+  await expect(visitor.getByRole('link', { name: 'Sign up to accept' })).toHaveAttribute('href', `/signup?ref=${a.name}&next=${encodeURIComponent(new URL(url).pathname)}`);
 });

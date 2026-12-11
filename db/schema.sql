@@ -73,6 +73,10 @@ create table if not exists proofs (
 );
 create index if not exists proofs_challenge on proofs (challenge_id, created_at);
 
+-- Report deadline: when the first side reported, and the side that never did (counts against Fair Play).
+alter table challenges add column if not exists first_report_at timestamptz;
+alter table challenges add column if not exists no_show_team text check (no_show_team in ('A','B'));
+
 -- AI read of proof screenshots: a suggestion for the admin, never a payout.
 create table if not exists ai_verdicts (
   challenge_id uuid primary key references challenges(id) on delete cascade,
