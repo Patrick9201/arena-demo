@@ -29,6 +29,16 @@ test('each rivalry has its own shareable page with every meeting @mobile', async
   const v = await (await browser.newContext()).newPage();
   await v.goto(`/r/${a.name}/${b.name}`);
   await expect(v.getByRole('link', { name: 'Start your own rivalry' })).toBeVisible();
+  // Share card: a real PNG in the page's og:image, and a one-tap post to X with utm tags.
+  const og = await v.locator('meta[property="og:image"]').first().getAttribute('content');
+  expect(og).toContain('opengraph-image');
+  const img = await v.request.get(new URL(og!).pathname + new URL(og!).search);
+  expect(img.status()).toBe(200);
+  expect(img.headers()['content-type']).toContain('image/png');
+  expect((await img.body()).length).toBeGreaterThan(5000);
+  const xHref = await v.getByRole('link', { name: 'Post on X' }).getAttribute('href');
+  expect(xHref).toContain('https://x.com/intent/post');
+  expect(decodeURIComponent(xHref!)).toContain('utm_campaign=rivalry');
   // Amounts are hidden from visitors unless both players share them; the players still see them.
   await expect(v.getByTestId('meetings').locator('li').first()).toBeVisible();
   await expect(v.getByTestId('meetings')).not.toContainText(' cr');

@@ -10,6 +10,8 @@ import Badges from '@/components/Badges';
 import CopyLink from '@/components/CopyLink';
 import { APP_NAME } from '@/lib/config';
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://arena-demo-dusky.vercel.app';
+
 type Props = { params: Promise<{ a: string; b: string }> };
 
 function Side({ u, wins, lead, t }: { u: { id: string; username: string }; wins: number; lead: boolean; t?: Trust }) {
@@ -80,6 +82,14 @@ export default async function RivalryPage({ params }: Props) {
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {side && other && <Link href={`/challenges/new?to=${encodeURIComponent(other.username)}`} className="btn-primary">Run it back vs {other.username}</Link>}
           {!me && <Link href={`/signup?ref=${encodeURIComponent(ua.username)}`} className="btn-primary">Start your own rivalry</Link>}
+          <a
+            className="btn-ghost"
+            target="_blank"
+            rel="noopener noreferrer"
+            href={`https://x.com/intent/post?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(`${SITE_URL}${path}?utm_source=x&utm_campaign=rivalry`)}`}
+          >
+            Post on X
+          </a>
           <CopyLink path={path} label="Share rivalry" text={shareText} />
         </div>
       </section>
