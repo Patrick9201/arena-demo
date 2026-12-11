@@ -181,6 +181,69 @@ export async function getProofImage(id: string) {
   return rows[0] ?? null;
 }
 
+/** Gamertags to suggest in the opponent box: recent opponents first, then people you follow. */
+export async function opponentSuggestions(userId: string, limit = 20) {
+  const rows = await sql<{ username: string }[]>`
+    select username from (
+      select u.username, max(c.created_at) as at, 0 as pri
+      from match_players me join match_players o on o.challenge_id = me.challenge_id and o.user_id <> me.user_id
+      join challenges c on c.id = me.challenge_id join users u on u.id = o.user_id
+      where me.user_id = ${userId}
+      group by u.username
+      union all
+      select u.username, f.created_at as at, 1 as pri
+      from follows f join users u on u.id = f.followee_id where f.follower_id = ${userId}
+    ) s group by username order by min(pri), max(at) desc limit ${limit}`;
+  return rows.map((r) => r.username);
+}
+
+/** True when the player has never finished or joined a match (drives the home "Start here" card). */
+export async function isNewPlayer(userId: string) {
+  const [r] = await sql<{ n: number }[]>`
+    select count(*)::int as n from challenges c join match_players mp on mp.challenge_id = c.id
+    where mp.user_id = ${userId} and c.status in ('accepted','disputed','settled')`;
+  return r.n === 0;
+}
+
+/* ---------- Rivalries ----------
+ * Head-to-head is counted player vs player over settled matches. When team matches land,
+ * point these two functions at the participants table: a "meeting" is any settled match
+ * where the two players were on opposite sides, and the winner is whichever side won. */
+
+export type HeadToHead = { aWins: number; bWins: number; total: number; streakName: string | null; streak: number };
+
+export async function headToHead(a: string, b: string): Promise<HeadToHead> {
+  // A meeting is any settled match (1v1 or team) where a and b were on opposite sides.
+  const rows = await sql<{ winner_id: string }[]>`
+    select case when pa.team = c.winning_team then ${a}::uuid else ${b}::uuid end as winner_id
+    from challenges c
+    join match_players pa on pa.challenge_id = c.id and pa.user_id = ${a}
+    join match_players pb on pb.challenge_id = c.id and pb.user_id = ${b} and pb.team <> pa.team
+    where c.status = 'settled'
+    order by c.settled_at desc`;
+  const aWins = rows.filter((r) => r.winner_id === a).length;
+  let streak = 0;
+  for (const r of rows) { if (r.winner_id === rows[0].winner_id) streak++; else break; }
+  return { aWins, bWins: rows.length - aWins, total: rows.length, streakName: rows[0]?.winner_id ?? null, streak };
+}
+
+export type Rival = { username: string; wins: number; losses: number; last_at: Date };
+
+/** The opponents a player has met most, with the player's record against each. */
+export async function topRivals(userId: string, limit = 3) {
+  return sql<Rival[]>`
+    select u.username,
+      count(*) filter (where me.team = c.winning_team)::int as wins,
+      count(*) filter (where me.team <> c.winning_team)::int as losses,
+      max(c.settled_at) as last_at
+    from match_players me
+    join match_players o on o.challenge_id = me.challenge_id and o.team <> me.team
+    join challenges c on c.id = me.challenge_id and c.status = 'settled'
+    join users u on u.id = o.user_id
+    where me.user_id = ${userId}
+    group by u.username order by count(*) desc, max(c.settled_at) desc limit ${limit}`;
+}
+
 export type AiVerdict = { challenge_id: string; winner_name: string | null; confidence: string; score: string; reason: string; proof_count: number; created_at: Date };
 
 export async function aiVerdictsFor(challengeIds: string[]) {

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { newPlayer } from '../helpers';
+import { accept, createChallenge, newPlayer, report } from '../helpers';
 
 // Accessibility: fails on any serious or critical WCAG 2.1 AA problem
 // (contrast, missing labels or alt text, keyboard traps, bad ARIA).
@@ -48,4 +48,16 @@ test('keyboard alone can sign up and open a challenge form', async ({ page }) =>
   await page.keyboard.press('Tab');
   const focused = await page.evaluate(() => document.activeElement?.tagName);
   expect(focused).not.toBe('BODY');
+});
+
+test('match pages with rivalry, badges and next steps are accessible @mobile', async ({ browser }) => {
+  const a = await newPlayer(browser, 'axa');
+  const b = await newPlayer(browser, 'axb');
+  const url = await createChallenge(a.page, { to: b.name, stake: 20 });
+  await scan(b.page, url);
+  await accept(b.page, url);
+  await scan(b.page, url);
+  await report(b.page, url, 'lost');
+  await scan(a.page, url);
+  await scan(a.page, `/u/${a.name}`);
 });
