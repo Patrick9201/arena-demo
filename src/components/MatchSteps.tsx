@@ -23,10 +23,8 @@ export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId:
     if (isCreator || isOpponent) next = myReport
       ? `You reported. Waiting on ${other}. This page updates by itself.`
       : `Add ${other} on Xbox (gamertag: ${other}), play the match, then report the result here. Snap the final scoreboard just in case.`;
-    else next = 'Match in progress.';
   } else if (c.status === 'disputed') {
-    step = 3;
-    next = 'Results did not match. Upload a scoreboard screenshot below; an admin will decide.';
+    step = 3; // the dispute card below already explains what to do
   } else if (c.status === 'settled') {
     step = 4;
   }
