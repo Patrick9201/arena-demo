@@ -17,12 +17,19 @@ export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId:
     if (isCreator) next = c.invited_name
       ? `Waiting for ${c.invited_name} to accept. Send them the link so they see it.`
       : 'Waiting for someone to accept. Share the link with your squad to fill the spot faster.';
+    else if (c.team_size > 1) next = `Join a team to lock your stake. The match starts when both teams have ${c.team_size} players.`;
     else next = 'Accept to lock your stake. Then add your opponent on Xbox and play.';
   } else if (c.status === 'accepted') {
-    step = myReport ? 3 : 2;
-    if (isCreator || isOpponent) next = myReport
-      ? `You reported. Waiting on ${other}. This page updates by itself.`
-      : `Add ${other} on Xbox (gamertag: ${other}), play the match, then report the result here. Snap the final scoreboard just in case.`;
+    if (c.team_size > 1) {
+      // Team matches: every player votes, so the captain-level columns don't say what this viewer did.
+      step = 2;
+      next = 'Get both squads into a lobby, play, then everyone votes on the result below. Snap the final scoreboard just in case.';
+    } else {
+      step = myReport ? 3 : 2;
+      if (isCreator || isOpponent) next = myReport
+        ? `You reported. Waiting on ${other}. This page updates by itself.`
+        : `Add ${other} on Xbox (gamertag: ${other}), play the match, then report the result here. Snap the final scoreboard just in case.`;
+    }
   } else if (c.status === 'disputed') {
     step = 3; // the dispute card below already explains what to do
   } else if (c.status === 'settled') {
