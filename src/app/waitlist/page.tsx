@@ -5,6 +5,7 @@ import { sql } from '@/lib/db';
 import { waitlistCount } from '@/lib/waitlist';
 import { DISCORD_URL, GAMES, WAITLIST_BOOST } from '@/lib/config';
 import WaitlistForm from '@/components/WaitlistForm';
+import { POLICY_LINKS } from '@/components/PolicyPage';
 import WaitlistView from '@/components/WaitlistView';
 import { oswald, rubik } from './fonts';
 
@@ -181,8 +182,11 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
         </div>
       </section>
 
-      <footer className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-8 text-xs text-white/45 sm:flex-row sm:justify-between">
+      <footer role="contentinfo" className="border-t border-white/10">
+        <nav aria-label="Policies" className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-1 px-5 pt-8 text-sm text-white/60">
+          {POLICY_LINKS.map((l) => <Link key={l.href} href={l.href} className="hover:text-white">{l.label}</Link>)}
+        </nav>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 pb-8 pt-4 text-xs text-white/45 sm:flex-row sm:justify-between">
           <p>© Rematchr. 18+. Skill-based competition only. Availability varies by state.</p>
           <p>
             <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="lime hover:underline">Join our Discord</a>
