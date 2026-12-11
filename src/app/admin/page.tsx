@@ -39,7 +39,7 @@ export default async function Admin({ searchParams }: Props) {
     <div>
       <ErrorBanner error={error} />
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-black">Disputes</h1>
+        <h1 className="text-2xl font-black">Disputes and stuck matches</h1>
         <div className="flex gap-2"><Link href="/admin/invites" className="btn-ghost">Beta invites</Link><Link href="/admin/waitlist" className="btn-ghost">Waitlist</Link></div>
       </div>
       {rows.length === 0 && <p className="text-muted">No disputes. Nice.</p>}
@@ -51,7 +51,9 @@ export default async function Admin({ searchParams }: Props) {
               <Link href={`/c/${c.id}`} className="font-semibold hover:text-brand">
                 {c.creator_name} vs {c.opponent_name} · {c.game} · {c.stake} cr each
               </Link>
-              <p className="text-sm text-muted">Both players claimed the win.</p>
+              <p className="text-sm text-muted">
+                {c.status === 'accepted' ? 'No result yet, more than a day after the match started. Pick the winner from the proof, or void and refund everyone.' : 'The players reported different winners.'}
+              </p>
               <ProofList proofs={ps} />
               {AI_ENABLED && <AiBox v={verdicts.get(c.id)} proofCount={ps.length} />}
               <div className="flex flex-wrap gap-2">
