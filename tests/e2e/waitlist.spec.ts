@@ -5,8 +5,8 @@ function email(prefix: string) {
   return `${tag(prefix)}@example.com`.toLowerCase();
 }
 
-async function join(page: Page, opts: { email: string; gamertag?: string; state?: string; ref?: string; games?: string[]; rival?: string }) {
-  await page.goto(`/waitlist${opts.ref ? `?r=${opts.ref}` : ''}`);
+async function join(page: Page, opts: { email: string; gamertag?: string; state?: string; ref?: string; games?: string[]; rival?: string; query?: string }) {
+  await page.goto(`/waitlist${opts.query ? `?${opts.query}` : opts.ref ? `?r=${opts.ref}` : ''}`);
   const form = page.getByRole('form', { name: 'Join the waitlist' });
   await form.getByLabel('Email', { exact: true }).fill(opts.email);
   await form.getByLabel('Gamertag').fill(opts.gamertag ?? tag('wl'));
@@ -128,4 +128,32 @@ test('admin sees the waitlist and exports CSV; players cannot', async ({ browser
   await expect(player.page.getByText(/could not be found|not found|404/i).first()).toBeVisible();
   await expect(player.page.getByText(addr)).toBeHidden();
   expect((await player.page.request.get('/admin/waitlist/export')).status()).toBe(404);
+});
+
+test('analytics counts views and signups by source and campaign; players cannot see it', async ({ browser }) => {
+  const campaign = tag('cmp').toLowerCase();
+  const query = `utm_source=x&utm_campaign=${campaign}`;
+  // One visitor views the tagged link and leaves, another views it and joins.
+  for (const joins of [false, true]) {
+    const page = await (await browser.newContext()).newPage();
+    const viewed = page.waitForResponse((r) => r.url().includes('/api/waitlist-view'));
+    if (joins) await join(page, { email: email('wu'), query });
+    else await page.goto(`/waitlist?${query}`);
+    await viewed;
+  }
+
+  const admin = await adminPage(browser);
+  await admin.goto('/admin/waitlist');
+  await admin.getByRole('link', { name: 'Analytics' }).click();
+  await expect(admin.getByRole('heading', { name: 'Waitlist analytics' })).toBeVisible();
+  await expect(admin.getByTestId('pace-status')).toBeVisible();
+  await admin.getByRole('link', { name: 'All time' }).click();
+  const row = admin.getByTestId('campaigns').getByRole('row').filter({ hasText: campaign });
+  await expect(row.getByRole('cell')).toHaveText([campaign, 'x', '2', '1', '50%']);
+  await expect(admin.getByTestId('sources').getByRole('row').filter({ has: admin.getByRole('cell', { name: 'x', exact: true }) })).toBeVisible();
+
+  const player = await newPlayer(browser, 'wq');
+  await player.page.goto('/admin/analytics');
+  await expect(player.page.getByText(/could not be found|not found|404/i).first()).toBeVisible();
+  await expect(player.page.getByText(campaign)).toBeHidden();
 });
