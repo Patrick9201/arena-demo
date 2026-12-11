@@ -55,3 +55,11 @@ export const WAITLIST_GOAL_START = process.env.WAITLIST_GOAL_START || '2026-12-1
 export const WAITLIST_GOAL_HOURS = Number(process.env.WAITLIST_GOAL_HOURS || 24);
 /** Rematchr community Discord (permanent invite). */
 export const DISCORD_URL = 'https://discord.gg/GX79XU5HT4';
+
+/** A match with no result this many hours after it started can go to an admin (#50). */
+export const STALE_MATCH_HOURS = 24;
+
+/** True once a match has gone STALE_MATCH_HOURS without a result. */
+export function isStale(acceptedAt: Date | string | null): boolean {
+  return !!acceptedAt && Date.now() - new Date(acceptedAt).getTime() > STALE_MATCH_HOURS * 3600_000;
+}

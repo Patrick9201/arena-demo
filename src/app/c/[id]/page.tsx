@@ -5,7 +5,7 @@ import { amountsHidden, getChallenge, headToHead, proofsFor, rosterFor } from '@
 import Rivalry from '@/components/Rivalry';
 import KnowYourOpponent from '@/components/KnowYourOpponent';
 import { trustFor } from '@/lib/badges';
-import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
+import { acceptChallenge, cancelChallenge, escalateMatch, reportResult, uploadProof } from '@/lib/actions';
 import TeamVote from '@/components/TeamVote';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
@@ -15,7 +15,7 @@ import CopyLink from '@/components/CopyLink';
 import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
-import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT } from '@/lib/config';
+import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, STALE_MATCH_HOURS, isStale } from '@/lib/config';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -168,6 +168,19 @@ export default async function ChallengePage({ params, searchParams }: Props) {
               </div>
             </>
           )}
+        </div>
+      )}
+      {c.status === 'accepted' && isPlayer && isStale(c.accepted_at) && (
+        <div className="card space-y-2" data-testid="stuck-match">
+          <p className="font-semibold">Still no result?</p>
+          <p className="text-sm text-muted">
+            It&apos;s been more than {STALE_MATCH_HOURS} hours. Send the match to an admin. Add a scoreboard screenshot below and they&apos;ll
+            pick the winner, or return everyone&apos;s credits if nobody can show who won.
+          </p>
+          <form action={escalateMatch}>
+            <input type="hidden" name="id" value={c.id} />
+            <button className="btn-ghost">Send to an admin</button>
+          </form>
         </div>
       )}
       {c.status === 'accepted' && !isPlayer && <div className="card text-center text-muted">Match in progress.</div>}
