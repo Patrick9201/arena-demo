@@ -307,3 +307,12 @@ export async function aiSuggest(form: FormData) {
   revalidatePath('/admin');
   redirect('/admin');
 }
+
+/* ---------- Xbox ---------- */
+
+export async function unlinkXbox() {
+  const me = await requireUser();
+  await sql`update users set xbox_xuid = null, xbox_gamertag = null, xbox_verified_at = null where id = ${me.id}`;
+  revalidatePath('/', 'layout');
+  redirect('/settings');
+}

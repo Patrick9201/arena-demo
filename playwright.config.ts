@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = Number(process.env.PORT || 3100);
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
 const MOCK_CLAUDE = 'http://localhost:3199';
+const MOCK_XBOX = 'http://localhost:3198';
 const chrome = process.env.PW_CHROME ? { launchOptions: { executablePath: process.env.PW_CHROME } } : {};
 
 export default defineConfig({
@@ -24,11 +25,12 @@ export default defineConfig({
     { name: 'smoke', testDir: './tests/smoke' },
   ],
   // Start the built app unless we're pointed at a deployed site.
-  // Tests use a fake Claude API (tests/mocks/claude.mjs), never the real one.
+  // Tests use a fake Claude API and a fake Xbox sign-in (tests/mocks/), never the real ones.
   webServer: process.env.BASE_URL
     ? undefined
     : [
         { command: 'node tests/mocks/claude.mjs', url: MOCK_CLAUDE, reuseExistingServer: !process.env.CI },
+        { command: 'node tests/mocks/xbox.mjs', url: MOCK_XBOX, reuseExistingServer: !process.env.CI },
         {
           command: `npm run start -- -p ${PORT}`,
           url: BASE_URL,
@@ -38,6 +40,10 @@ export default defineConfig({
             ADMIN_USERNAMES: process.env.ADMIN_USERNAMES || 'qa_admin',
             ANTHROPIC_BASE_URL: MOCK_CLAUDE,
             ANTHROPIC_API_KEY: 'test-key-not-real',
+            XBOX_CLIENT_ID: 'test-xbox-client',
+            XBOX_LIVE_AUTH_URL: MOCK_XBOX,
+            XBOX_USER_AUTH_URL: MOCK_XBOX,
+            XBOX_XSTS_URL: MOCK_XBOX,
           },
         },
       ],

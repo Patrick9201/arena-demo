@@ -99,3 +99,9 @@ create table if not exists waitlist (
 );
 create unique index if not exists waitlist_email_lower on waitlist (lower(email));
 create index if not exists waitlist_referred_by on waitlist (referred_by);
+
+-- Verified Xbox identity (from Sign in with Xbox). Proves the player owns this gamertag.
+alter table users add column if not exists xbox_xuid text;
+alter table users add column if not exists xbox_gamertag text;
+alter table users add column if not exists xbox_verified_at timestamptz;
+create unique index if not exists users_xbox_xuid on users (xbox_xuid);

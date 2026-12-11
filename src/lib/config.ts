@@ -35,3 +35,6 @@ export const US_STATES: [string, string][] = [
   ['TN','Tennessee'],['TX','Texas'],['UT','Utah'],['VT','Vermont'],['VA','Virginia'],['WA','Washington'],
   ['WV','West Virginia'],['WI','Wisconsin'],['WY','Wyoming'],
 ];
+
+/** Sign in with Xbox: on when a Microsoft app (client) ID is set. */
+export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;
