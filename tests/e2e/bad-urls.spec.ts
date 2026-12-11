@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 // Malformed or made-up addresses must show a not-found page, never a server error (#14).
 test('broken percent-encoding returns 404, not 500', async ({ request }) => {
-  for (const path of ['/u/%E0%A4%A', '/c/%E0%A4%A', '/waitlist/%E0%A4%A']) {
+  for (const path of ['/u/%E0%A4%A', '/c/%E0%A4%A', '/waitlist/%E0%A4%A', '/r/%E0%A4%A/x', '/r/x/%E0%A4%A', '/messages/%E0%A4%A']) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
 });
