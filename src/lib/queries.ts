@@ -155,13 +155,35 @@ export async function searchUsers(q: string) {
   return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} and username !~* ${QA_ACCOUNTS} order by username limit 20`;
 }
 
-export type ProofRow = { id: string; user_id: string; username: string; bytes: number; created_at: Date };
+export type ProofRow = {
+  id: string; user_id: string; username: string; bytes: number; created_at: Date;
+  taken_at: Date | null;
+  /** The photo's own date is from before this match started. */
+  before_match: boolean;
+  /** Someone uploaded the exact same image earlier: who, and whether it was in this match. */
+  dup_username: string | null;
+  dup_same_match: boolean | null;
+};
+
+/** Proof columns plus the checks. Needs `p` (proofs), `u` (uploader) and `c` (challenge) in scope. */
+const PROOF_COLS = sql`
+  p.id, p.user_id, u.username, p.bytes, p.created_at, p.taken_at,
+  coalesce(p.taken_at < c.accepted_at - case when p.taken_tz then interval '10 minutes' else interval '14 hours' end, false) as before_match,
+  d.username as dup_username, d.same_match as dup_same_match`;
+const PROOF_DUP = sql`
+  left join lateral (
+    select du.username, q.challenge_id = p.challenge_id as same_match
+    from proofs q join users du on du.id = q.user_id
+    where q.sha256 = p.sha256 and q.id <> p.id and q.created_at < p.created_at
+      and not (q.user_id = p.user_id and q.challenge_id = p.challenge_id)
+    order by q.created_at limit 1
+  ) d on true`;
 
 /** Proof metadata for a match (never the image bytes). */
 export async function proofsFor(challengeId: string) {
   return sql<ProofRow[]>`
-    select p.id, p.user_id, u.username, p.bytes, p.created_at
-    from proofs p join users u on u.id = p.user_id
+    select ${PROOF_COLS}
+    from proofs p join users u on u.id = p.user_id join challenges c on c.id = p.challenge_id ${PROOF_DUP}
     where p.challenge_id = ${challengeId} order by p.created_at`;
 }
 
@@ -170,8 +192,8 @@ export async function proofsForMany(challengeIds: string[]) {
   const out = new Map<string, ProofRow[]>();
   if (!challengeIds.length) return out;
   const rows = await sql<(ProofRow & { challenge_id: string })[]>`
-    select p.id, p.challenge_id, p.user_id, u.username, p.bytes, p.created_at
-    from proofs p join users u on u.id = p.user_id
+    select p.challenge_id, ${PROOF_COLS}
+    from proofs p join users u on u.id = p.user_id join challenges c on c.id = p.challenge_id ${PROOF_DUP}
     where p.challenge_id = any(${challengeIds}::uuid[]) order by p.created_at`;
   for (const r of rows) out.set(r.challenge_id, [...(out.get(r.challenge_id) ?? []), r]);
   return out;
