@@ -40,6 +40,6 @@ export const US_STATES: [string, string][] = [
 export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;
 
 /** Waitlist growth goal shown on /admin/analytics: GOAL signups within HOURS of START. */
-export const WAITLIST_GOAL = Number(process.env.WAITLIST_GOAL || 100);
-export const WAITLIST_GOAL_START = process.env.WAITLIST_GOAL_START || '2026-12-11T05:00:00Z'; // midnight ET, Dec 11
+export const WAITLIST_GOAL = Number(process.env.WAITLIST_GOAL || 200);
+export const WAITLIST_GOAL_START = process.env.WAITLIST_GOAL_START || '2026-12-11T05:00:00Z'; // midnight ET, Dec 11 (goal raised to 200 by Pat)
 export const WAITLIST_GOAL_HOURS = Number(process.env.WAITLIST_GOAL_HOURS || 24);
