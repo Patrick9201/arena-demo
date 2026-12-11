@@ -61,3 +61,16 @@ test('match pages with rivalry, badges and next steps are accessible @mobile', a
   await scan(a.page, url);
   await scan(a.page, `/u/${a.name}`);
 });
+
+test('first Tab offers "Skip to content", and inline links are underlined (#16) @mobile', async ({ page }) => {
+  await page.goto('/signup');
+  await page.waitForLoadState('networkidle');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+  const login = page.getByRole('main').getByRole('link', { name: 'Log in' });
+  await expect(login).toHaveCSS('text-decoration-line', 'underline');
+});
