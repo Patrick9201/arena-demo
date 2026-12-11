@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import CopyLink from '@/components/CopyLink';
-import { APP_NAME, REFERRAL_CREDITS, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE } from '@/lib/config';
+import { APP_NAME, REFERRAL_CREDITS, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS } from '@/lib/config';
 
 export default async function Invite() {
   const me = await requireUser();
