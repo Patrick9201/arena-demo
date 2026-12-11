@@ -161,3 +161,16 @@ export async function getProofImage(id: string) {
     from proofs p join challenges c on c.id = p.challenge_id where p.id = ${id}`;
   return rows[0] ?? null;
 }
+
+export type AiVerdict = { challenge_id: string; winner_name: string | null; confidence: string; score: string; reason: string; proof_count: number; created_at: Date };
+
+export async function aiVerdictsFor(challengeIds: string[]) {
+  const out = new Map<string, AiVerdict>();
+  if (!challengeIds.length) return out;
+  const rows = await sql<AiVerdict[]>`
+    select v.challenge_id, u.username as winner_name, v.confidence, v.score, v.reason, v.proof_count, v.created_at
+    from ai_verdicts v left join users u on u.id = v.suggested_winner
+    where v.challenge_id = any(${challengeIds}::uuid[])`;
+  for (const r of rows) out.set(r.challenge_id, r);
+  return out;
+}

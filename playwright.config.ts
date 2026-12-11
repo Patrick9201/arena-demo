@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.PORT || 3100);
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+const MOCK_CLAUDE = 'http://localhost:3199';
 const chrome = process.env.PW_CHROME ? { launchOptions: { executablePath: process.env.PW_CHROME } } : {};
 
 export default defineConfig({
@@ -23,13 +24,21 @@ export default defineConfig({
     { name: 'smoke', testDir: './tests/smoke' },
   ],
   // Start the built app unless we're pointed at a deployed site.
+  // Tests use a fake Claude API (tests/mocks/claude.mjs), never the real one.
   webServer: process.env.BASE_URL
     ? undefined
-    : {
-        command: `npm run start -- -p ${PORT}`,
-        url: BASE_URL,
-        reuseExistingServer: !process.env.CI,
-        timeout: 60_000,
-        env: { ADMIN_USERNAMES: process.env.ADMIN_USERNAMES || 'qa_admin' },
-      },
+    : [
+        { command: 'node tests/mocks/claude.mjs', url: MOCK_CLAUDE, reuseExistingServer: !process.env.CI },
+        {
+          command: `npm run start -- -p ${PORT}`,
+          url: BASE_URL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 60_000,
+          env: {
+            ADMIN_USERNAMES: process.env.ADMIN_USERNAMES || 'qa_admin',
+            ANTHROPIC_BASE_URL: MOCK_CLAUDE,
+            ANTHROPIC_API_KEY: 'test-key-not-real',
+          },
+        },
+      ],
 });
