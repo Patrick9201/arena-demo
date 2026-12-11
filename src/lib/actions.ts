@@ -9,7 +9,7 @@ import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
-import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS } from './config';
+import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -135,7 +135,7 @@ export async function createChallenge(form: FormData) {
   const teamSize = Math.floor(Number(form.get('team_size') || 1));
   const self = `/challenges/new${to ? `?to=${encodeURIComponent(to)}` : ''}`;
 
-  if (!GAMES.includes(game)) back(self, 'Pick a supported game.');
+  if (!ALL_GAMES.includes(game)) back(self, 'Pick a game from the list.');
   if (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > MAX_TEAM_SIZE) back(self, `Team size must be 1v1 up to ${MAX_TEAM_SIZE}v${MAX_TEAM_SIZE}.`);
   if (!Number.isFinite(stake) || stake < 1 || stake > MAX_STAKE) back(self, `Entry must be between 1 and ${MAX_STAKE} credits.`);
 
