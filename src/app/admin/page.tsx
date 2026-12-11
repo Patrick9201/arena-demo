@@ -38,7 +38,10 @@ export default async function Admin({ searchParams }: Props) {
   return (
     <div>
       <ErrorBanner error={error} />
-      <h1 className="mb-4 text-2xl font-black">Disputes</h1>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-black">Disputes</h1>
+        <Link href="/admin/waitlist" className="btn-ghost">Waitlist</Link>
+      </div>
       {rows.length === 0 && <p className="text-muted">No disputes. Nice.</p>}
       <div className="space-y-3">
         {rows.map((c) => {

@@ -1,0 +1,114 @@
+import { test, expect, type Page } from '@playwright/test';
+import { adminPage, newPlayer, tag } from '../helpers';
+
+function email(prefix: string) {
+  return `${tag(prefix)}@example.com`.toLowerCase();
+}
+
+async function join(page: Page, opts: { email: string; gamertag?: string; state?: string; ref?: string; games?: string[] }) {
+  await page.goto(`/waitlist${opts.ref ? `?r=${opts.ref}` : ''}`);
+  const form = page.getByRole('form', { name: 'Join the waitlist' });
+  await form.getByLabel('Email', { exact: true }).fill(opts.email);
+  await form.getByLabel('Gamertag').fill(opts.gamertag ?? tag('wl'));
+  await form.getByLabel('State').selectOption(opts.state ?? 'TX');
+  for (const g of opts.games ?? []) await form.getByText(g, { exact: true }).click();
+  await form.getByLabel(/18 or older/).check();
+  await form.getByRole('button', { name: 'Claim my spot' }).click();
+  await expect(page).toHaveURL(/\/waitlist\/[a-z0-9]+/);
+  const share = await page.getByTestId('share-link').innerText();
+  const position = Number((await page.getByTestId('position').innerText()).replace(/[^0-9]/g, ''));
+  return { code: share.split('r=')[1], position };
+}
+
+test('landing page loads with the waitlist form and no app chrome @mobile', async ({ page }) => {
+  await page.goto('/waitlist');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fair fights');
+  await expect(page.getByRole('form', { name: 'Join the waitlist' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sign up', exact: true })).toBeHidden();
+  // FAQ opens.
+  await page.getByText('Is it skill or luck?').click();
+  await expect(page.getByText('skill-based head-to-head')).toBeVisible();
+  // No horizontal scroll on any screen size.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('join the waitlist, see your spot and share link @mobile', async ({ page }) => {
+  const addr = email('wj');
+  const me = await join(page, { email: addr, games: ['Halo Infinite', 'NBA 2K'] });
+  await expect(page.getByText("You're in")).toBeVisible();
+  expect(me.position).toBeGreaterThan(0);
+  await expect(page.getByTestId('referrals')).toHaveText('0');
+
+  // Joining again with the same email (any case) shows the same spot instead of a duplicate.
+  await page.goto('/waitlist');
+  const again = await join(page, { email: addr.toUpperCase() });
+  expect(again.code).toBe(me.code);
+  await expect(page.getByText('You were already on the list')).toBeVisible();
+});
+
+test('each friend who joins with your link moves you up', async ({ browser }) => {
+  const ctx = () => browser.newContext().then((c) => c.newPage());
+  const host = await join(await ctx(), { email: email('wh') });
+  // Push the host down so there is room to move up.
+  for (let i = 0; i < 6; i++) await join(await ctx(), { email: email('wf') });
+
+  const friend = await ctx();
+  await friend.goto(`/waitlist?r=${host.code}`);
+  await expect(friend.getByText('called you out')).toBeVisible();
+  await join(friend, { email: email('wr'), ref: host.code });
+
+  const hostPage = await ctx();
+  await hostPage.goto(`/waitlist/${host.code}`);
+  await expect(hostPage.getByTestId('referrals')).toHaveText('1');
+  const after = Number((await hostPage.getByTestId('position').innerText()).replace(/[^0-9]/g, ''));
+  expect(after).toBeLessThan(host.position);
+});
+
+test('waitlist form validates input and keeps what you typed', async ({ page }) => {
+  await page.goto('/waitlist');
+  const form = page.getByRole('form', { name: 'Join the waitlist' });
+  // Skip the browser's own checks so the server rules are tested.
+  await form.evaluate((f: HTMLFormElement) => (f.noValidate = true));
+  await form.getByLabel('Email', { exact: true }).fill('not-an-email');
+  await form.getByLabel('Gamertag').fill('KeepMe');
+  await form.getByRole('button', { name: 'Claim my spot' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Enter a valid email address.');
+  await expect(form.getByLabel('Gamertag')).toHaveValue('KeepMe');
+
+  await form.getByLabel('Email', { exact: true }).fill(email('wv'));
+  await form.getByRole('button', { name: 'Claim my spot' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Pick the state you live in.');
+
+  await form.getByLabel('State').selectOption('CA');
+  await form.getByRole('button', { name: 'Claim my spot' }).click();
+  await expect(form.getByRole('alert')).toHaveText('You must be 18 or older to join.');
+  await expect(page).toHaveURL(/\/waitlist$/);
+});
+
+test('unknown waitlist code shows not found, bad referral code is ignored', async ({ page }) => {
+  await page.goto('/waitlist/zzzzzzz');
+  await expect(page.getByText(/could not be found|404/i).first()).toBeVisible();
+  await page.goto('/waitlist?r=nope123');
+  await expect(page.getByText('called you out')).toBeHidden();
+});
+
+test('admin sees the waitlist and exports CSV; players cannot', async ({ browser }) => {
+  const addr = `=${email('wa')}`; // looks like a spreadsheet formula
+  await join(await (await browser.newContext()).newPage(), { email: addr, state: 'NY' });
+
+  const admin = await adminPage(browser);
+  await admin.goto('/admin/waitlist');
+  await expect(admin.getByRole('heading', { name: 'Waitlist' })).toBeVisible();
+  await expect(admin.getByRole('cell', { name: addr })).toBeVisible();
+
+  const csv = await (await admin.request.get('/admin/waitlist/export')).text();
+  expect(csv.split('\r\n')[0]).toBe('position,gamertag,email,state,games,referrals,invited_by,code,joined_at');
+  expect(csv).toContain(`"'${addr}"`); // formula-looking cells are neutralized
+
+  const player = await newPlayer(browser, 'wn');
+  await player.page.goto('/admin/waitlist');
+  await expect(player.page.getByText(/could not be found|404/i).first()).toBeVisible();
+  await expect(player.page.getByText(addr)).toBeHidden();
+  expect((await player.page.request.get('/admin/waitlist/export')).status()).toBe(404);
+});

@@ -23,3 +23,46 @@ body {
 @utility card { @apply rounded-xl border border-line bg-panel p-4; }
 @utility input { @apply w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand; }
 @utility label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted; }
+
+/* ---------- Public landing page (/waitlist) ---------- */
+/* The landing page brings its own header and footer, so hide the app chrome there. */
+body:has(.landing) > :not(main) { display: none; }
+body:has(.landing) > main { max-width: none; padding: 0; }
+
+.landing {
+  --lime: #C6F432;
+  --char: #121314;
+  --char-2: #1b1d1f;
+  --char-3: #26292c;
+  background: var(--char);
+  color: #f2f3ee;
+  font-family: var(--font-rubik), system-ui, sans-serif;
+}
+.landing .display { font-family: var(--font-oswald), Impact, sans-serif; text-transform: uppercase; letter-spacing: -0.01em; line-height: 0.95; }
+.landing .lime { color: var(--lime); }
+.landing .grid-bg {
+  background-image:
+    linear-gradient(rgba(198,244,50,0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(198,244,50,0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+@utility lp-label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-widest text-white/60; }
+@utility lp-input {
+  @apply w-full rounded-lg border border-white/15 bg-black/40 px-3.5 py-3 text-base text-white outline-none transition placeholder:text-white/30;
+  &:focus { border-color: #C6F432; box-shadow: 0 0 0 3px rgba(198,244,50,0.2); }
+}
+@utility lp-chip {
+  @apply cursor-pointer select-none rounded-full border border-white/15 px-3 py-1.5 text-sm text-white/75 transition hover:border-white/40;
+  &:has(input:checked) { background: #C6F432; border-color: #C6F432; color: #121314; font-weight: 600; }
+  &:has(input:focus-visible) { outline: 2px solid #C6F432; outline-offset: 2px; }
+}
+@utility lp-btn {
+  @apply inline-flex items-center justify-center rounded-lg px-6 py-3.5 font-semibold uppercase tracking-wider transition disabled:opacity-60;
+  background: #C6F432; color: #121314; font-family: var(--font-oswald), Impact, sans-serif;
+  &:hover { background: #d6ff52; box-shadow: 0 0 32px rgba(198,244,50,0.35); }
+  &:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+}
+@utility lp-ghost {
+  @apply inline-flex items-center justify-center rounded-lg border border-white/20 px-5 py-3 font-semibold text-white transition hover:border-white/50 hover:bg-white/5;
+}

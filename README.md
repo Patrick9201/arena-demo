@@ -50,6 +50,10 @@ npm run dev                  # http://localhost:3000
   you both get 100 credits.
 - Wins and losses are always public. Credit amounts are private unless the player turns them on in settings.
 - Every credit movement is in the `ledger` table.
+- `/waitlist` is the public Rematchr landing page with an early-access waitlist (email, gamertag, state,
+  favorite games). Each signup gets a share link (`/waitlist?r=code`); every friend who joins with it moves
+  them up 5 spots. Admins see the list and download a CSV at `/admin/waitlist`. The waitlist is separate
+  from demo accounts and never touches credits.
 
 Settings live in `src/lib/config.ts` (credits, fee, games list, max stake).
 

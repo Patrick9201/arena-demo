@@ -84,3 +84,18 @@ create table if not exists ai_verdicts (
   proof_count integer not null,
   created_at timestamptz not null default now()
 );
+
+-- Public waitlist for the full launch. Not tied to user accounts or credits.
+-- Position: join order, moved up WAITLIST_BOOST spots for each friend who joins with your link.
+create table if not exists waitlist (
+  id bigserial primary key,
+  email text not null,
+  gamertag text not null,
+  state text not null,
+  games text[] not null default '{}',
+  code text not null unique,
+  referred_by bigint references waitlist(id),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists waitlist_email_lower on waitlist (lower(email));
+create index if not exists waitlist_referred_by on waitlist (referred_by);
