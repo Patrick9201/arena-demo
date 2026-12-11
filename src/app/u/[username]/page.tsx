@@ -5,6 +5,7 @@ import { getProfile, headToHead, history, isFollowing, topRivals } from '@/lib/q
 import { toggleFollow } from '@/lib/actions';
 import { trustFor } from '@/lib/badges';
 import Badges from '@/components/Badges';
+import XboxBadge from '@/components/XboxBadge';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -29,7 +30,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
       <div className="card">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-black">{p.username}</h1>
+            <h1 className="text-3xl font-black">{p.username}<XboxBadge gamertag={p.xbox_gamertag} username={p.username} /></h1>
             {t && <div className="mt-1"><Badges t={t} /></div>}
             {p.bio && <p className="mt-1 text-sm text-muted">{p.bio}</p>}
             <p className="mt-2 text-sm">

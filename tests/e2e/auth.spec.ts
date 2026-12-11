@@ -51,7 +51,7 @@ test.describe('accounts', () => {
     await signup(page, tag('na'));
     await page.goto('/admin');
     // The page streams, so the status code is 200; what matters is that no dispute tools render.
-    await expect(page.getByText(/could not be found|404/i).first()).toBeVisible();
+    await expect(page.getByText('Page not found')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Disputes' })).toHaveCount(0);
   });
 });

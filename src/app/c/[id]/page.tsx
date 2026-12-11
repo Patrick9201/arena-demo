@@ -9,6 +9,7 @@ import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/l
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
+import XboxBadge from '@/components/XboxBadge';
 import CopyLink from '@/components/CopyLink';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
@@ -19,12 +20,15 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-function Player({ name, tag }: { name: string | null; tag: string }) {
+function Player({ name, tag, xbox = null }: { name: string | null; tag: string; xbox?: string | null }) {
   return (
     <div className="flex-1 text-center">
       <p className="text-xs uppercase tracking-wide text-muted">{tag}</p>
       {name ? (
-        <Link href={`/u/${encodeURIComponent(name)}`} className="mt-1 block text-xl font-black hover:text-brand">{name}</Link>
+        <>
+          <Link href={`/u/${encodeURIComponent(name)}`} className="mt-1 block text-xl font-black hover:text-brand">{name}</Link>
+          {xbox && <XboxBadge gamertag={xbox} username={name} />}
+        </>
       ) : (
         <p className="mt-1 text-xl font-black text-muted">Open spot</p>
       )}
@@ -64,9 +68,9 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           <span>Stake {c.stake} cr each · winner gets {payout} cr</span>
         </div>
         <div className="mt-6 flex items-center gap-4">
-          <Player name={c.creator_name} tag="Challenger" />
+          <Player name={c.creator_name} tag="Challenger" xbox={c.creator_xbox} />
           <span className="text-2xl font-black text-muted">VS</span>
-          <Player name={c.opponent_name ?? c.invited_name} tag={c.opponent_name ? 'Opponent' : c.invited_name ? 'Invited' : 'Opponent'} />
+          <Player name={c.opponent_name ?? c.invited_name} xbox={c.opponent_name ? c.opponent_xbox : null} tag={c.opponent_name ? 'Opponent' : c.invited_name ? 'Invited' : 'Opponent'} />
         </div>
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>

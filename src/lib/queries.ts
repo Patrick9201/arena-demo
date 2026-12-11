@@ -19,12 +19,15 @@ export type ChallengeRow = {
   opponent_report: string | null;
   creator_name: string;
   opponent_name: string | null;
+  creator_xbox: string | null;
+  opponent_xbox: string | null;
   invited_name: string | null;
   winner_name: string | null;
 };
 
 const base = () => sql`
   select c.*, cu.username as creator_name, ou.username as opponent_name,
+         cu.xbox_gamertag as creator_xbox, ou.xbox_gamertag as opponent_xbox,
          iu.username as invited_name, wu.username as winner_name
   from challenges c
   join users cu on cu.id = c.creator_id
@@ -77,6 +80,7 @@ export async function disputes() {
 export type Profile = {
   id: string;
   username: string;
+  xbox_gamertag: string | null;
   bio: string;
   show_amounts: boolean;
   balance: number;
@@ -90,7 +94,7 @@ export type Profile = {
 
 export async function getProfile(username: string) {
   const rows = await sql<Profile[]>`
-    select u.id, u.username, u.bio, u.show_amounts, u.balance, u.created_at,
+    select u.id, u.username, u.xbox_gamertag, u.bio, u.show_amounts, u.balance, u.created_at,
       (select count(*)::int from challenges where status = 'settled' and winner_id = u.id) as wins,
       (select count(*)::int from challenges where status = 'settled' and winner_id <> u.id
          and (creator_id = u.id or opponent_id = u.id)) as losses,
@@ -216,4 +220,17 @@ export async function topRivals(userId: string, limit = 3) {
     join users u on u.id = case when c.creator_id = ${userId} then c.opponent_id else c.creator_id end
     where c.status = 'settled' and (c.creator_id = ${userId} or c.opponent_id = ${userId})
     group by u.username order by count(*) desc, max(c.settled_at) desc limit ${limit}`;
+}
+
+export type AiVerdict = { challenge_id: string; winner_name: string | null; confidence: string; score: string; reason: string; proof_count: number; created_at: Date };
+
+export async function aiVerdictsFor(challengeIds: string[]) {
+  const out = new Map<string, AiVerdict>();
+  if (!challengeIds.length) return out;
+  const rows = await sql<AiVerdict[]>`
+    select v.challenge_id, u.username as winner_name, v.confidence, v.score, v.reason, v.proof_count, v.created_at
+    from ai_verdicts v left join users u on u.id = v.suggested_winner
+    where v.challenge_id = any(${challengeIds}::uuid[])`;
+  for (const r of rows) out.set(r.challenge_id, r);
+  return out;
 }

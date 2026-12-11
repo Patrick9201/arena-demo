@@ -3,6 +3,8 @@
 import bcrypt from 'bcryptjs';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
+import { suggestWinner, suggestWinnerSafely } from './ai';
 import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
@@ -193,6 +195,7 @@ export async function reportResult(form: FormData) {
   const me = await requireUser();
   const id = str(form, 'id');
   const outcome = str(form, 'outcome'); // 'won' | 'lost'
+  let disputed = false;
   const err = await sql.begin(async (tx) => {
     const [c] = await tx`select * from challenges where id = ${id} for update`;
     if (!c || c.status !== 'accepted') return 'This match is not waiting for results.';
@@ -212,11 +215,15 @@ export async function reportResult(form: FormData) {
     const otherReport = isCreator ? c.opponent_report : c.creator_report;
     if (otherReport) {
       if (otherReport === claimed) await settle(tx, c as unknown as ChallengeLite, claimed);
-      else await tx`update challenges set status = 'disputed' where id = ${id}`;
+      else {
+        await tx`update challenges set status = 'disputed' where id = ${id}`;
+        disputed = true;
+      }
     }
     return null;
   });
   if (err) back(`/c/${id}`, err);
+  if (disputed) after(() => suggestWinnerSafely(id));
   revalidatePath(`/c/${id}`);
   redirect(`/c/${id}`);
 }
@@ -289,6 +296,7 @@ export async function uploadProof(form: FormData) {
   const buf = Buffer.from(await file.arrayBuffer());
   const mime = imageType(buf);
   if (!mime) back(self, 'Proof must be a JPG, PNG or WebP image.');
+  let disputed = false;
 
   const err = await sql.begin(async (tx) => {
     const [c] = await tx`select creator_id, opponent_id, status from challenges where id = ${id} for update`;
@@ -297,9 +305,39 @@ export async function uploadProof(form: FormData) {
     const [{ n }] = await tx`select count(*)::int as n from proofs where challenge_id = ${id} and user_id = ${me.id}`;
     if (n >= PROOF_MAX_PER_PLAYER) return `You can add up to ${PROOF_MAX_PER_PLAYER} screenshots per match.`;
     await tx`insert into proofs (challenge_id, user_id, mime, bytes, data) values (${id}, ${me.id}, ${mime}, ${buf.length}, ${buf})`;
+    disputed = c.status === 'disputed';
     return null;
   });
   if (err) back(self, err);
+  if (disputed) after(() => suggestWinnerSafely(id));
   revalidatePath(self);
   redirect(self);
+}
+
+/** Admin asks the AI to (re)read a dispute's screenshots now. Suggestion only; it never moves credits. */
+export async function aiSuggest(form: FormData) {
+  const me = await requireUser();
+  if (!isAdmin(me)) back('/', 'Admins only.');
+  const id = str(form, 'id');
+  const [c] = await sql`select status from challenges where id = ${id}`;
+  if (!c || c.status !== 'disputed') back('/admin', 'That match is not in dispute.');
+  let ok = false;
+  try {
+    ok = await suggestWinner(id);
+  } catch (e) {
+    console.error('AI winner suggestion failed', id, e instanceof Error ? e.message : e);
+    back('/admin', 'The AI check failed. Try again in a minute.');
+  }
+  if (!ok) back('/admin', 'Nothing for the AI to read yet: no screenshots, or AI is not set up.');
+  revalidatePath('/admin');
+  redirect('/admin');
+}
+
+/* ---------- Xbox ---------- */
+
+export async function unlinkXbox() {
+  const me = await requireUser();
+  await sql`update users set xbox_xuid = null, xbox_gamertag = null, xbox_verified_at = null where id = ${me.id}`;
+  revalidatePath('/', 'layout');
+  redirect('/settings');
 }

@@ -1,4 +1,4 @@
--- Arena demo schema (play credits only, no real money)
+-- Rematchr demo schema (play credits only, no real money)
 create extension if not exists pgcrypto;
 
 create table if not exists users (
@@ -72,3 +72,36 @@ create table if not exists proofs (
   created_at timestamptz not null default now()
 );
 create index if not exists proofs_challenge on proofs (challenge_id, created_at);
+
+-- AI read of proof screenshots: a suggestion for the admin, never a payout.
+create table if not exists ai_verdicts (
+  challenge_id uuid primary key references challenges(id) on delete cascade,
+  suggested_winner uuid references users(id),
+  confidence text not null check (confidence in ('high','medium','low')),
+  score text not null default '',
+  reason text not null default '',
+  model text not null,
+  proof_count integer not null,
+  created_at timestamptz not null default now()
+);
+
+-- Public waitlist for the full launch. Not tied to user accounts or credits.
+-- Position: join order, moved up WAITLIST_BOOST spots for each friend who joins with your link.
+create table if not exists waitlist (
+  id bigserial primary key,
+  email text not null,
+  gamertag text not null,
+  state text not null,
+  games text[] not null default '{}',
+  code text not null unique,
+  referred_by bigint references waitlist(id),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists waitlist_email_lower on waitlist (lower(email));
+create index if not exists waitlist_referred_by on waitlist (referred_by);
+
+-- Verified Xbox identity (from Sign in with Xbox). Proves the player owns this gamertag.
+alter table users add column if not exists xbox_xuid text;
+alter table users add column if not exists xbox_gamertag text;
+alter table users add column if not exists xbox_verified_at timestamptz;
+create unique index if not exists users_xbox_xuid on users (xbox_xuid);
