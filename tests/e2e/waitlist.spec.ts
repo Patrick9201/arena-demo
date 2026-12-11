@@ -5,12 +5,13 @@ function email(prefix: string) {
   return `${tag(prefix)}@example.com`.toLowerCase();
 }
 
-async function join(page: Page, opts: { email: string; gamertag?: string; state?: string; ref?: string; games?: string[] }) {
+async function join(page: Page, opts: { email: string; gamertag?: string; state?: string; ref?: string; games?: string[]; rival?: string }) {
   await page.goto(`/waitlist${opts.ref ? `?r=${opts.ref}` : ''}`);
   const form = page.getByRole('form', { name: 'Join the waitlist' });
   await form.getByLabel('Email', { exact: true }).fill(opts.email);
   await form.getByLabel('Gamertag').fill(opts.gamertag ?? tag('wl'));
   await form.getByLabel('State').selectOption(opts.state ?? 'TX');
+  if (opts.rival) await form.getByLabel(/rival/i).fill(opts.rival);
   for (const g of opts.games ?? []) await form.getByText(g, { exact: true }).click();
   await form.getByLabel(/18 or older/).check();
   await form.getByRole('button', { name: 'Claim my spot' }).click();
@@ -39,6 +40,9 @@ test('join the waitlist, see your spot and share link @mobile', async ({ page })
   await expect(page.getByText("You're in")).toBeVisible();
   expect(me.position).toBeGreaterThan(0);
   await expect(page.getByTestId('referrals')).toHaveText('0');
+  // The share link is a full address on the public site (APP_URL in production, this server here).
+  const site = process.env.APP_URL || test.info().project.use.baseURL!;
+  await expect(page.getByTestId('share-link')).toHaveText(`${site.replace(/\/+$/, '')}/waitlist?r=${me.code}`);
 
   // Joining again with the same email (any case) shows the same spot instead of a duplicate.
   await page.goto('/waitlist');
@@ -78,6 +82,14 @@ test('waitlist form validates input and keeps what you typed', async ({ page }) 
   await expect(form.getByRole('alert')).toHaveText('Enter a valid email address.');
   await expect(form.getByLabel('Gamertag')).toHaveValue('KeepMe');
 
+  // A bad rival gamertag is rejected and kept so it can be fixed.
+  await form.getByLabel('Email', { exact: true }).fill(email('wv'));
+  await form.getByLabel(/rival/i).fill('no!');
+  await form.getByRole('button', { name: 'Claim my spot' }).click();
+  await expect(form.getByRole('alert')).toHaveText('Rival gamertag must be 3 to 20 letters, numbers, spaces, # or _.');
+  await expect(form.getByLabel(/rival/i)).toHaveValue('no!');
+  await form.getByLabel(/rival/i).fill('');
+
   await form.getByLabel('Email', { exact: true }).fill(email('wv'));
   await form.getByRole('button', { name: 'Claim my spot' }).click();
   await expect(form.getByRole('alert')).toHaveText('Pick the state you live in.');
@@ -97,7 +109,8 @@ test('unknown waitlist code shows not found, bad referral code is ignored', asyn
 
 test('admin sees the waitlist and exports CSV; players cannot', async ({ browser }) => {
   const addr = `=${email('wa')}`; // looks like a spreadsheet formula
-  await join(await (await browser.newContext()).newPage(), { email: addr, state: 'NY' });
+  const rival = tag('rv');
+  await join(await (await browser.newContext()).newPage(), { email: addr, state: 'NY', rival });
 
   const admin = await adminPage(browser);
   await admin.goto('/admin/waitlist');
@@ -105,8 +118,10 @@ test('admin sees the waitlist and exports CSV; players cannot', async ({ browser
   await expect(admin.getByRole('cell', { name: addr })).toBeVisible();
 
   const csv = await (await admin.request.get('/admin/waitlist/export')).text();
-  expect(csv.split('\r\n')[0]).toBe('position,gamertag,email,state,games,referrals,invited_by,code,joined_at');
+  expect(csv.split('\r\n')[0]).toBe('position,gamertag,email,state,games,referrals,invited_by,rival,code,joined_at');
   expect(csv).toContain(`"'${addr}"`); // formula-looking cells are neutralized
+  await expect(admin.getByRole('cell', { name: rival, exact: true })).toBeVisible();
+  expect(csv).toContain(`"${rival}"`);
 
   const player = await newPlayer(browser, 'wn');
   await player.page.goto('/admin/waitlist');

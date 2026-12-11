@@ -7,7 +7,7 @@ import { GAMES, US_STATES } from './config';
 
 export type WaitlistFormState = {
   error?: string;
-  values?: { email: string; gamertag: string; state: string; games: string[] };
+  values?: { email: string; gamertag: string; state: string; games: string[]; rival: string };
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -25,13 +25,15 @@ export async function joinWaitlist(_prev: WaitlistFormState, form: FormData): Pr
   const state = String(form.get('state') ?? '').trim().toUpperCase();
   const games = form.getAll('games').map(String).filter((g) => GAMES.includes(g));
   const ref = String(form.get('ref') ?? '').trim().toLowerCase();
-  const values = { email, gamertag, state, games };
+  const rival = String(form.get('rival') ?? '').trim();
+  const values = { email, gamertag, state, games, rival };
 
   // Bots fill every field, people never see this one.
   if (String(form.get('website') ?? '')) return { values };
 
   if (!EMAIL_RE.test(email) || email.length > 254) return { error: 'Enter a valid email address.', values };
   if (!GAMERTAG_RE.test(gamertag)) return { error: 'Gamertag must be 3 to 20 letters, numbers, spaces, # or _.', values };
+  if (rival && !GAMERTAG_RE.test(rival)) return { error: 'Rival gamertag must be 3 to 20 letters, numbers, spaces, # or _.', values };
   if (!STATE_CODES.has(state)) return { error: 'Pick the state you live in.', values };
   if (form.get('age') !== 'on') return { error: 'You must be 18 or older to join.', values };
 
@@ -42,8 +44,8 @@ export async function joinWaitlist(_prev: WaitlistFormState, form: FormData): Pr
   for (let i = 0; i < 5 && !code; i++) {
     const candidate = newCode();
     const rows = await sql<{ code: string }[]>`
-      insert into waitlist (email, gamertag, state, games, code, referred_by)
-      values (${email}, ${gamertag}, ${state}, ${games}, ${candidate},
+      insert into waitlist (email, gamertag, state, games, rival, code, referred_by)
+      values (${email}, ${gamertag}, ${state}, ${games}, ${rival || null}, ${candidate},
               (select id from waitlist where code = ${ref || null}))
       on conflict do nothing
       returning code`;
