@@ -70,7 +70,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>
-      <KnowYourOpponent players={sideIds.map((x) => trust.get(x)).filter((t) => !!t)} />
+      {c.status === 'open' && <KnowYourOpponent players={sideIds.map((x) => trust.get(x)).filter((t) => !!t)} />}
       <MatchSteps c={c} viewerId={me?.id ?? null} />
 
       {c.status === 'settled' && (
@@ -78,16 +78,6 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           <p className="text-sm text-muted">Final</p>
           <p className="mt-1 text-2xl font-black text-brand">{c.winner_name} wins {payout} cr</p>
         </div>
-      )}
-      {h2h && c.opponent_name && (
-        <Rivalry
-          h={h2h}
-          a={{ id: c.creator_id, name: c.creator_name }}
-          b={{ id: c.opponent_id!, name: c.opponent_name }}
-          challengeId={c.id}
-          credits={c.stake}
-          canRematch={c.status === 'settled' && isPlayer}
-        />
       )}
       {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and stakes were returned.</div>}
       {c.status === 'disputed' && (
@@ -142,6 +132,16 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
       )}
       {c.status === 'accepted' && !isPlayer && <div className="card text-center text-muted">Match in progress.</div>}
+      {h2h && c.opponent_name && (
+        <Rivalry
+          h={h2h}
+          a={{ id: c.creator_id, name: c.creator_name }}
+          b={{ id: c.opponent_id!, name: c.opponent_name }}
+          challengeId={c.id}
+          credits={c.stake}
+          canRematch={c.status === 'settled' && isPlayer}
+        />
+      )}
 
       {canSeeProof && c.status !== 'open' && (c.status !== 'cancelled' || proofs.length > 0) && (
         <div className="card space-y-3">
