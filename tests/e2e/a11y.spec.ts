@@ -15,7 +15,7 @@ async function scan(page: Page, path: string) {
 }
 
 test('public pages are accessible @mobile', async ({ page }) => {
-  for (const p of ['/waitlist', '/login', '/signup', '/leaderboard']) await scan(page, p);
+  for (const p of ['/waitlist', '/login', '/signup', '/leaderboard', '/terms', '/dispute-rules', '/fair-play', '/privacy', '/help']) await scan(page, p);
 });
 
 test('player pages are accessible @mobile', async ({ browser }) => {
