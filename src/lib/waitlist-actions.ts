@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { redirect } from 'next/navigation';
 import { sql } from './db';
 import { GAMES, US_STATES } from './config';
+import { cleanLabel } from './attribution';
 
 export type WaitlistFormState = {
   error?: string;
@@ -26,6 +27,8 @@ export async function joinWaitlist(_prev: WaitlistFormState, form: FormData): Pr
   const games = form.getAll('games').map(String).filter((g) => GAMES.includes(g));
   const ref = String(form.get('ref') ?? '').trim().toLowerCase();
   const rival = String(form.get('rival') ?? '').trim();
+  const source = cleanLabel(form.get('source')) ?? (ref ? 'referral' : 'direct');
+  const campaign = cleanLabel(form.get('campaign'));
   const values = { email, gamertag, state, games, rival };
 
   // Bots fill every field, people never see this one.
@@ -44,8 +47,8 @@ export async function joinWaitlist(_prev: WaitlistFormState, form: FormData): Pr
   for (let i = 0; i < 5 && !code; i++) {
     const candidate = newCode();
     const rows = await sql<{ code: string }[]>`
-      insert into waitlist (email, gamertag, state, games, rival, code, referred_by)
-      values (${email}, ${gamertag}, ${state}, ${games}, ${rival || null}, ${candidate},
+      insert into waitlist (email, gamertag, state, games, rival, code, source, campaign, referred_by)
+      values (${email}, ${gamertag}, ${state}, ${games}, ${rival || null}, ${candidate}, ${source}, ${campaign},
               (select id from waitlist where code = ${ref || null}))
       on conflict do nothing
       returning code`;

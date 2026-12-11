@@ -38,3 +38,8 @@ export const US_STATES: [string, string][] = [
 
 /** Sign in with Xbox: on when a Microsoft app (client) ID is set. */
 export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;
+
+/** Waitlist growth goal shown on /admin/analytics: GOAL signups within HOURS of START. */
+export const WAITLIST_GOAL = Number(process.env.WAITLIST_GOAL || 100);
+export const WAITLIST_GOAL_START = process.env.WAITLIST_GOAL_START || '2026-12-11T05:00:00Z'; // midnight ET, Dec 11
+export const WAITLIST_GOAL_HOURS = Number(process.env.WAITLIST_GOAL_HOURS || 24);
