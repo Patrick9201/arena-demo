@@ -12,7 +12,9 @@ test.describe('accounts', () => {
     const name = tag('back');
     await signup(page, name);
     await page.click('button:has-text("Log out")');
-    await expect(page.getByRole('link', { name: 'Sign up' })).toBeVisible();
+    // Logged-out visitors land on the waitlist page.
+    await expect(page).toHaveURL(/\/waitlist$/);
+    await expect(page.getByRole('form', { name: 'Join the waitlist' })).toBeVisible();
     await login(page, name);
     await expect(page.getByRole('link', { name })).toBeVisible();
   });

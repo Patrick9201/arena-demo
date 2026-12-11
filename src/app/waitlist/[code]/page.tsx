@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import CopyLink from '@/components/CopyLink';
 import { waitlistStatus } from '@/lib/waitlist';
-import { WAITLIST_BOOST } from '@/lib/config';
+import { DISCORD_URL, WAITLIST_BOOST } from '@/lib/config';
 import { oswald, rubik } from '../fonts';
 
 export const metadata: Metadata = { title: 'Your spot – Rematchr', robots: { index: false } };
@@ -57,8 +57,16 @@ async function Status({ params, searchParams }: Props) {
           <CopyLink path={share} label="Copy my link" text="Got on the Rematchr founding list. Join with my link so I move up the line:" />
         </div>
       </div>
+      <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" data-testid="discord"
+        className="mt-6 flex items-center justify-between gap-4 rounded-2xl border border-[#5865F2]/50 bg-[#5865F2]/10 p-5 text-left transition hover:border-[#5865F2]">
+        <span>
+          <span className="display block text-2xl font-semibold">Join the Discord</span>
+          <span className="text-sm text-white/65">Find rivals, call people out and get launch news first while you wait.</span>
+        </span>
+        <span aria-hidden="true" className="text-2xl">→</span>
+      </a>
       <p className="mt-8 text-sm text-white/55">
-        Can&apos;t wait? <Link href="/" className="lime underline-offset-4 hover:underline">Try the free play-credit demo</Link> with your friends now.
+        Can&apos;t wait? <Link href="/demo" className="lime underline-offset-4 hover:underline">Try the free play-credit demo</Link> with your friends now.
       </p>
     </>
   );

@@ -137,6 +137,20 @@ test('admin sees the waitlist and exports CSV; players cannot', async ({ browser
   expect((await player.page.request.get('/admin/waitlist/export')).status()).toBe(404);
 });
 
+test('new visitors at / land on the waitlist with their link details kept; the demo intro is at /demo @mobile', async ({ page }) => {
+  await page.goto('/?utm_source=x&r=abc1234');
+  await expect(page).toHaveURL(/\/waitlist\?utm_source=x&r=abc1234$/);
+  await expect(page.getByRole('form', { name: 'Join the waitlist' })).toBeVisible();
+  await page.getByRole('link', { name: 'Try the free demo' }).last().click();
+  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page.getByRole('link', { name: /free credits/ })).toBeVisible();
+});
+
+test('after joining, the Discord invite is one tap away', async ({ page }) => {
+  await join(page, { email: email('ws') });
+  await expect(page.getByTestId('discord')).toHaveAttribute('href', /^https:\/\/discord\.gg\//);
+});
+
 test('analytics counts views and signups by source and campaign; players cannot see it', async ({ browser }) => {
   const campaign = tag('cmp').toLowerCase();
   const query = `utm_source=x&utm_campaign=${campaign}`;

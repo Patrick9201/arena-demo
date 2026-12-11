@@ -3,8 +3,9 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 import { sql } from '@/lib/db';
 import { waitlistCount } from '@/lib/waitlist';
-import { GAMES, WAITLIST_BOOST } from '@/lib/config';
+import { DISCORD_URL, GAMES, WAITLIST_BOOST } from '@/lib/config';
 import WaitlistForm from '@/components/WaitlistForm';
+import { POLICY_LINKS } from '@/components/PolicyPage';
 import WaitlistView from '@/components/WaitlistView';
 import { oswald, rubik } from './fonts';
 
@@ -73,7 +74,7 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
           REMATCH<span className="lime">R</span>
         </Link>
         <nav className="flex items-center gap-2 text-sm sm:gap-3">
-          <Link href="/" className="hidden text-white/70 hover:text-white sm:inline">Try the free demo</Link>
+          <Link href="/demo" className="hidden text-white/70 hover:text-white sm:inline">Try the free demo</Link>
           <a href="#join" className="lp-btn !px-4 !py-2 text-sm">Join waitlist</a>
         </nav>
       </header>
@@ -176,15 +177,21 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
           <h2 className="display text-5xl font-bold sm:text-6xl">Think you&apos;re better? <span className="lime">Prove it.</span></h2>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <a href="#join" className="lp-btn">Join the waitlist</a>
-            <Link href="/" className="lp-ghost">Try the free demo</Link>
+            <Link href="/demo" className="lp-ghost">Try the free demo</Link>
           </div>
         </div>
       </section>
 
-      <footer className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-8 text-xs text-white/45 sm:flex-row sm:justify-between">
+      <footer role="contentinfo" className="border-t border-white/10">
+        <nav aria-label="Policies" className="mx-auto flex max-w-6xl flex-wrap gap-x-5 gap-y-1 px-5 pt-8 text-sm text-white/60">
+          {POLICY_LINKS.map((l) => <Link key={l.href} href={l.href} className="hover:text-white">{l.label}</Link>)}
+        </nav>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 pb-8 pt-4 text-xs text-white/45 sm:flex-row sm:justify-between">
           <p>© Rematchr. 18+. Skill-based competition only. Availability varies by state.</p>
-          <p>Not affiliated with any game publisher or console maker.</p>
+          <p>
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="lime hover:underline">Discord</a>
+            {' · '}Not affiliated with any game publisher or console maker.
+          </p>
         </div>
       </footer>
     </div>
