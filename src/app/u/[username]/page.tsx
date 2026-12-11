@@ -105,14 +105,14 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
         {matches.length === 0 && <p className="text-sm text-muted">No finished matches yet.</p>}
         <div className="space-y-2">
           {matches.map((c) => {
-            const opp = c.creator_id === p.id ? c.opponent_name : c.creator_name;
-            const won = c.winner_id === p.id;
+            const opp = c.my_team === 'A' ? c.opponent_name : c.creator_name;
+            const won = c.winning_team === c.my_team;
             const label = c.status === 'settled' ? (won ? 'W' : 'L') : c.status === 'disputed' ? '?' : '–';
             return (
               <Link key={c.id} href={`/c/${c.id}`} className="card flex items-center gap-4 hover:border-brand/60">
                 <span className={`w-6 text-center text-lg font-black ${label === 'W' ? 'text-brand' : label === 'L' ? 'text-red-300' : 'text-muted'}`}>{label}</span>
                 <div className="flex-1">
-                  <p className="font-semibold">vs {opp ?? 'nobody'}</p>
+                  <p className="font-semibold">vs {opp ?? 'nobody'}{c.team_size > 1 ? `'s team (${c.team_size}v${c.team_size})` : ''}</p>
                   <p className="text-xs text-muted">{c.game}{c.mode ? ` · ${c.mode}` : ''} · {new Date(c.settled_at ?? c.created_at).toLocaleDateString()}</p>
                 </div>
                 {showMoney && c.status === 'settled' && (

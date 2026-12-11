@@ -13,7 +13,7 @@ export default function DisputeRules() {
         <li>After the match, both players report &quot;I won&quot; or &quot;I lost&quot; on the match page.</li>
         <li>If either player reports &quot;I lost&quot;, the match settles right away for the other player.</li>
         <li>If both players report the same winner, the match settles.</li>
-        <li>If both players say they won, the match becomes <b>disputed</b> and the stakes stay held until a moderator decides.</li>
+        <li>If both players say they won, the match becomes <b>disputed</b> and both entries stay held until a moderator decides.</li>
       </ul>
 
       <h2>What to do in a dispute</h2>
@@ -29,7 +29,7 @@ export default function DisputeRules() {
         <li>Clear proof wins. A screenshot that shows the final result beats a claim without one.</li>
         <li>Rules written in the challenge come first. If the rules don&apos;t cover it, the game&apos;s own default rules apply.</li>
         <li>A player who quits, disconnects on purpose or doesn&apos;t show up loses the match, unless the challenge rules say otherwise.</li>
-        <li>If nobody can show who won, the match is <b>voided</b> and both stakes are returned.</li>
+        <li>If nobody can show who won, the match is <b>voided</b> and both entries are returned.</li>
         <li>We may use automated tools, including AI, to help read screenshots, but a person makes the final call.</li>
         <li>We aim to decide within 48 hours.</li>
       </ul>
@@ -37,7 +37,7 @@ export default function DisputeRules() {
       <h2>Outcomes</h2>
       <ul>
         <li><b>Win awarded:</b> the winner gets the pot minus the demo fee, the same as a normal settle.</li>
-        <li><b>Void:</b> both players get their stake back.</li>
+        <li><b>Void:</b> both players get their entry back.</li>
         <li>Faked proof, or a false &quot;I won&quot; report, can lead to penalties under the <Link href="/fair-play" className="text-brand">Fair Play rules</Link>.</li>
       </ul>
 

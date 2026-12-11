@@ -8,7 +8,8 @@ import type { ChallengeRow } from './queries';
 
 const base = () => sql`
   select c.*, cu.username as creator_name, ou.username as opponent_name,
-         iu.username as invited_name, wu.username as winner_name
+         iu.username as invited_name, wu.username as winner_name,
+         (select count(*)::int from match_players mp where mp.challenge_id = c.id) as player_count
   from challenges c
   join users cu on cu.id = c.creator_id
   left join users ou on ou.id = c.opponent_id

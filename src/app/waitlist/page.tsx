@@ -189,7 +189,7 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 pb-8 pt-4 text-xs text-white/45 sm:flex-row sm:justify-between">
           <p>© Rematchr. 18+. Skill-based competition only. Availability varies by state.</p>
           <p>
-            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="lime hover:underline">Join our Discord</a>
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="lime hover:underline">Discord</a>
             {' · '}Not affiliated with any game publisher or console maker.
           </p>
         </div>

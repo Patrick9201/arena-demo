@@ -23,12 +23,16 @@ export type ChallengeRow = {
   opponent_xbox: string | null;
   invited_name: string | null;
   winner_name: string | null;
+  team_size: number;
+  winning_team: 'A' | 'B' | null;
+  player_count: number;
 };
 
 const base = () => sql`
   select c.*, cu.username as creator_name, ou.username as opponent_name,
          cu.xbox_gamertag as creator_xbox, ou.xbox_gamertag as opponent_xbox,
-         iu.username as invited_name, wu.username as winner_name
+         iu.username as invited_name, wu.username as winner_name,
+         (select count(*)::int from match_players mp where mp.challenge_id = c.id) as player_count
   from challenges c
   join users cu on cu.id = c.creator_id
   left join users ou on ou.id = c.opponent_id
@@ -49,7 +53,7 @@ export async function openChallenges(viewerId: string | null, limit = 30) {
 
 export async function myActive(userId: string) {
   return sql<ChallengeRow[]>`${base()}
-    where (c.creator_id = ${userId} or c.opponent_id = ${userId} or c.invited_id = ${userId})
+    where (c.invited_id = ${userId} or exists (select 1 from match_players mp where mp.challenge_id = c.id and mp.user_id = ${userId}))
       and c.status in ('open','accepted','disputed')
     order by c.created_at desc`;
 }
@@ -57,9 +61,8 @@ export async function myActive(userId: string) {
 export async function feed(userId: string, limit = 30) {
   return sql<ChallengeRow[]>`${base()}
     where c.status = 'settled' and (
-      c.creator_id = ${userId} or c.opponent_id = ${userId} or
-      c.creator_id in (select followee_id from follows where follower_id = ${userId}) or
-      c.opponent_id in (select followee_id from follows where follower_id = ${userId}))
+      exists (select 1 from match_players mp where mp.challenge_id = c.id and (mp.user_id = ${userId}
+        or mp.user_id in (select followee_id from follows where follower_id = ${userId}))))
     order by c.settled_at desc limit ${limit}`;
 }
 
@@ -73,9 +76,12 @@ export async function recentResults(limit = 20) {
 }
 
 export async function history(userId: string, limit = 50) {
-  return sql<ChallengeRow[]>`${base()}
-    where (c.creator_id = ${userId} or c.opponent_id = ${userId}) and c.status in ('settled','disputed','cancelled')
-    order by coalesce(c.settled_at, c.created_at) desc limit ${limit}`;
+  return sql<(ChallengeRow & { my_team: 'A' | 'B' })[]>`
+    select h.*, (select mp.team from match_players mp where mp.challenge_id = h.id and mp.user_id = ${userId}) as my_team
+    from (${base()}
+      where exists (select 1 from match_players mp where mp.challenge_id = c.id and mp.user_id = ${userId})
+        and c.status in ('settled','disputed','cancelled')) h
+    order by coalesce(h.settled_at, h.created_at) desc limit ${limit}`;
 }
 
 export async function disputes() {
@@ -100,9 +106,10 @@ export type Profile = {
 export async function getProfile(username: string) {
   const rows = await sql<Profile[]>`
     select u.id, u.username, u.xbox_gamertag, u.bio, u.show_amounts, u.balance, u.created_at,
-      (select count(*)::int from challenges where status = 'settled' and winner_id = u.id) as wins,
-      (select count(*)::int from challenges where status = 'settled' and winner_id <> u.id
-         and (creator_id = u.id or opponent_id = u.id)) as losses,
+      (select count(*)::int from challenges c join match_players mp on mp.challenge_id = c.id
+         where c.status = 'settled' and mp.user_id = u.id and mp.team = c.winning_team) as wins,
+      (select count(*)::int from challenges c join match_players mp on mp.challenge_id = c.id
+         where c.status = 'settled' and mp.user_id = u.id and mp.team <> c.winning_team) as losses,
       coalesce((select sum(l.amount)::int from ledger l join challenges c on c.id = l.challenge_id
          where l.user_id = u.id and l.kind in ('escrow','refund','payout') and c.status in ('settled','cancelled')), 0) as net,
       (select count(*)::int from follows where followee_id = u.id) as followers,
@@ -125,9 +132,10 @@ export async function followList(userId: string, which: 'followers' | 'following
 export async function leaderboard(limit = 50) {
   return sql<{ username: string; wins: number; losses: number }[]>`
     select u.username,
-      count(*) filter (where c.winner_id = u.id)::int as wins,
-      count(*) filter (where c.winner_id <> u.id)::int as losses
-    from users u join challenges c on c.status = 'settled' and (c.creator_id = u.id or c.opponent_id = u.id)
+      count(*) filter (where mp.team = c.winning_team)::int as wins,
+      count(*) filter (where mp.team <> c.winning_team)::int as losses
+    from users u join match_players mp on mp.user_id = u.id
+    join challenges c on c.id = mp.challenge_id and c.status = 'settled'
     where u.username !~* ${QA_ACCOUNTS}
     group by u.id order by wins desc, losses asc limit ${limit}`;
 }
@@ -163,12 +171,13 @@ export async function proofsForMany(challengeIds: string[]) {
   return out;
 }
 
-/** One proof image, with the two players so the caller can check access. */
+/** One proof image, with everyone in the match so the caller can check access. */
 export async function getProofImage(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const rows = await sql<{ mime: string; data: Buffer; creator_id: string; opponent_id: string | null }[]>`
-    select p.mime, p.data, c.creator_id, c.opponent_id
-    from proofs p join challenges c on c.id = p.challenge_id where p.id = ${id}`;
+  const rows = await sql<{ mime: string; data: Buffer; players: string[] }[]>`
+    select p.mime, p.data,
+      array(select mp.user_id::text from match_players mp where mp.challenge_id = p.challenge_id) as players
+    from proofs p where p.id = ${id}`;
   return rows[0] ?? null;
 }
 
@@ -177,8 +186,9 @@ export async function opponentSuggestions(userId: string, limit = 20) {
   const rows = await sql<{ username: string }[]>`
     select username from (
       select u.username, max(c.created_at) as at, 0 as pri
-      from challenges c join users u on u.id = case when c.creator_id = ${userId} then c.opponent_id else c.creator_id end
-      where (c.creator_id = ${userId} or c.opponent_id = ${userId}) and c.opponent_id is not null
+      from match_players me join match_players o on o.challenge_id = me.challenge_id and o.user_id <> me.user_id
+      join challenges c on c.id = me.challenge_id join users u on u.id = o.user_id
+      where me.user_id = ${userId}
       group by u.username
       union all
       select u.username, f.created_at as at, 1 as pri
@@ -190,8 +200,8 @@ export async function opponentSuggestions(userId: string, limit = 20) {
 /** True when the player has never finished or joined a match (drives the home "Start here" card). */
 export async function isNewPlayer(userId: string) {
   const [r] = await sql<{ n: number }[]>`
-    select count(*)::int as n from challenges
-    where (creator_id = ${userId} or opponent_id = ${userId}) and status in ('accepted','disputed','settled')`;
+    select count(*)::int as n from challenges c join match_players mp on mp.challenge_id = c.id
+    where mp.user_id = ${userId} and c.status in ('accepted','disputed','settled')`;
   return r.n === 0;
 }
 
@@ -203,10 +213,14 @@ export async function isNewPlayer(userId: string) {
 export type HeadToHead = { aWins: number; bWins: number; total: number; streakName: string | null; streak: number };
 
 export async function headToHead(a: string, b: string): Promise<HeadToHead> {
+  // A meeting is any settled match (1v1 or team) where a and b were on opposite sides.
   const rows = await sql<{ winner_id: string }[]>`
-    select winner_id from challenges
-    where status = 'settled' and ((creator_id = ${a} and opponent_id = ${b}) or (creator_id = ${b} and opponent_id = ${a}))
-    order by settled_at desc`;
+    select case when pa.team = c.winning_team then ${a}::uuid else ${b}::uuid end as winner_id
+    from challenges c
+    join match_players pa on pa.challenge_id = c.id and pa.user_id = ${a}
+    join match_players pb on pb.challenge_id = c.id and pb.user_id = ${b} and pb.team <> pa.team
+    where c.status = 'settled'
+    order by c.settled_at desc`;
   const aWins = rows.filter((r) => r.winner_id === a).length;
   let streak = 0;
   for (const r of rows) { if (r.winner_id === rows[0].winner_id) streak++; else break; }
@@ -219,12 +233,14 @@ export type Rival = { username: string; wins: number; losses: number; last_at: D
 export async function topRivals(userId: string, limit = 3) {
   return sql<Rival[]>`
     select u.username,
-      count(*) filter (where c.winner_id = ${userId})::int as wins,
-      count(*) filter (where c.winner_id <> ${userId})::int as losses,
+      count(*) filter (where me.team = c.winning_team)::int as wins,
+      count(*) filter (where me.team <> c.winning_team)::int as losses,
       max(c.settled_at) as last_at
-    from challenges c
-    join users u on u.id = case when c.creator_id = ${userId} then c.opponent_id else c.creator_id end
-    where c.status = 'settled' and (c.creator_id = ${userId} or c.opponent_id = ${userId})
+    from match_players me
+    join match_players o on o.challenge_id = me.challenge_id and o.team <> me.team
+    join challenges c on c.id = me.challenge_id and c.status = 'settled'
+    join users u on u.id = o.user_id
+    where me.user_id = ${userId}
     group by u.username order by count(*) desc, max(c.settled_at) desc limit ${limit}`;
 }
 
@@ -239,4 +255,16 @@ export async function aiVerdictsFor(challengeIds: string[]) {
     where v.challenge_id = any(${challengeIds}::uuid[])`;
   for (const r of rows) out.set(r.challenge_id, r);
   return out;
+}
+
+export type RosterRow = { user_id: string; username: string; team: 'A' | 'B'; xbox_gamertag: string | null; report: 'A' | 'B' | null };
+
+/** Everyone in a match, captains first, in join order. */
+export async function rosterFor(challengeId: string) {
+  return sql<RosterRow[]>`
+    select mp.user_id, u.username, mp.team, u.xbox_gamertag, mp.report
+    from match_players mp join users u on u.id = mp.user_id
+    join challenges c on c.id = mp.challenge_id
+    where mp.challenge_id = ${challengeId}
+    order by mp.team, (mp.user_id in (c.creator_id, c.opponent_id)) desc, mp.joined_at`;
 }

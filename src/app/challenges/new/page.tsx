@@ -3,7 +3,7 @@ import { createChallenge } from '@/lib/actions';
 import ErrorBanner from '@/components/ErrorBanner';
 import StakePicker from '@/components/StakePicker';
 import { opponentSuggestions } from '@/lib/queries';
-import { GAMES, MAX_STAKE, RAKE_PERCENT } from '@/lib/config';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, RAKE_PERCENT } from '@/lib/config';
 
 export default async function NewChallenge({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
@@ -32,7 +32,7 @@ export default async function NewChallenge({ searchParams }: { searchParams: Pro
           <label className="label" htmlFor="mode">Mode</label>
           <input className="input" id="mode" name="mode" placeholder="e.g. Search and Destroy, Gunfight, Ranked" maxLength={60} />
         </div>
-        <StakePicker max={MAX_STAKE} rake={RAKE_PERCENT} balance={me.balance} />
+        <StakePicker max={MAX_STAKE} rake={RAKE_PERCENT} balance={me.balance} maxTeam={MAX_TEAM_SIZE} />
         <div>
           <label className="label" htmlFor="rules">Rules</label>
           <textarea className="input" id="rules" name="rules" rows={3} maxLength={500} placeholder="Optional: map, best of, settings" />

@@ -3,14 +3,30 @@ import { useState } from 'react';
 
 const QUICK = [25, 50, 100, 250];
 
-/** Stake input with one-tap amounts and a live "winner gets" line. */
-export default function StakePicker({ max, rake, balance, initial = 50 }: { max: number; rake: number; balance: number; initial?: number }) {
+/** Match size, stake with one-tap amounts, and a live "winner gets" line. */
+export default function StakePicker({ max, rake, balance, maxTeam = 1, initial = 50 }: { max: number; rake: number; balance: number; maxTeam?: number; initial?: number }) {
   const [stake, setStake] = useState(initial);
+  const [size, setSize] = useState(1);
   const valid = Number.isFinite(stake) && stake >= 1 && stake <= max;
-  const payout = valid ? stake * 2 - Math.floor((stake * 2 * rake) / 100) : 0;
+  const pot = stake * size * 2;
+  const payout = valid ? Math.floor((pot - Math.floor((pot * rake) / 100)) / size) : 0;
   return (
+    <div className="space-y-4">
+    {maxTeam > 1 && (
+      <div>
+        <label className="label" htmlFor="team_size">Match size</label>
+        <select className="input" id="team_size" name="team_size" value={size} onChange={(e) => setSize(Number(e.target.value))}>
+          {Array.from({ length: maxTeam }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>{n === 1 ? '1v1' : `${n}v${n} team match`}</option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-muted">
+          Team match: every player locks the same stake and the winning team splits the pot. The opponent you name captains the other team.
+        </p>
+      </div>
+    )}
     <div>
-      <label className="label" htmlFor="stake">Credits each</label>
+      <label className="label" htmlFor="stake">{size > 1 ? 'Credits per player' : 'Credits each'}</label>
       <div className="mb-2 flex flex-wrap gap-2">
         {QUICK.filter((q) => q <= max).map((q) => (
           <button
@@ -38,9 +54,10 @@ export default function StakePicker({ max, rake, balance, initial = 50 }: { max:
         required
       />
       <p className="mt-1 text-xs text-muted" data-testid="payout-preview">
-        {valid ? <>Winner gets <b className="text-brand">{payout} cr</b> ({rake}% platform fee).</> : `Pick 1 to ${max} credits.`}
+        {valid ? <>{size > 1 ? 'Each winner gets' : 'Winner gets'} <b className="text-brand">{payout} cr</b> ({rake}% platform fee).</> : `Pick 1 to ${max} credits.`}
         {valid && stake > balance && <span className="text-red-300"> You only have {balance} cr.</span>}
       </p>
+    </div>
     </div>
   );
 }

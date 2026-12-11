@@ -108,6 +108,37 @@ alter table users add column if not exists xbox_gamertag text;
 alter table users add column if not exists xbox_verified_at timestamptz;
 create unique index if not exists users_xbox_xuid on users (xbox_xuid);
 
+-- Team matches (1v1 up to 6v6). Every player in a match, including both captains, is in
+-- match_players. creator_id captains team A, opponent_id captains team B. In team matches every
+-- player votes on the result (match_players.report = the team they say won); a team's majority decides.
+alter table challenges add column if not exists team_size integer not null default 1;
+alter table challenges add column if not exists winning_team text;
+do $$ begin
+  alter table challenges add constraint challenges_team_size check (team_size between 1 and 6);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table challenges add constraint challenges_winning_team check (winning_team in ('A','B'));
+exception when duplicate_object then null; end $$;
+create table if not exists match_players (
+  challenge_id uuid not null references challenges(id) on delete cascade,
+  user_id uuid not null references users(id),
+  team text not null check (team in ('A','B')),
+  joined_at timestamptz not null default now(),
+  primary key (challenge_id, user_id)
+);
+create index if not exists match_players_user on match_players (user_id);
+alter table match_players add column if not exists report text;
+do $$ begin
+  alter table match_players add constraint match_players_report check (report in ('A','B'));
+exception when duplicate_object then null; end $$;
+-- Backfill 1v1 matches made before team matches existed.
+insert into match_players (challenge_id, user_id, team, joined_at)
+  select id, creator_id, 'A', created_at from challenges on conflict do nothing;
+insert into match_players (challenge_id, user_id, team, joined_at)
+  select id, opponent_id, 'B', coalesce(accepted_at, created_at) from challenges
+  where opponent_id is not null and status <> 'open' on conflict do nothing;
+update challenges set winning_team = case when winner_id = creator_id then 'A' else 'B' end
+  where status = 'settled' and winning_team is null and winner_id is not null;
 -- Waitlist analytics. No cookies, no IP addresses, no user agents: only where a visit came from.
 -- source: utm_source, else "referral" (?r= link), else the referring site, else "direct".
 alter table waitlist add column if not exists source text;

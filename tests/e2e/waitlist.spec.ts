@@ -43,6 +43,13 @@ test('join the waitlist, see your spot and share link @mobile', async ({ page })
   // The share link is a full address on the public site (APP_URL in production, this server here).
   const site = process.env.APP_URL || test.info().project.use.baseURL!;
   await expect(page.getByTestId('share-link')).toHaveText(`${site.replace(/\/+$/, '')}/waitlist?r=${me.code}`);
+  // One-tap shares carry the referral code plus a channel tag.
+  const xHref = decodeURIComponent((await page.getByRole('link', { name: 'Share on X' }).getAttribute('href'))!);
+  expect(xHref).toContain('https://x.com/intent/post?text=');
+  expect(xHref).toContain(`/waitlist?r=${me.code}&utm_source=x&utm_campaign=share`);
+  const smsHref = decodeURIComponent((await page.getByRole('link', { name: 'Text a friend' }).getAttribute('href'))!);
+  expect(smsHref).toMatch(/^sms:/);
+  expect(smsHref).toContain(`/waitlist?r=${me.code}&utm_source=sms&utm_campaign=share`);
 
   // Joining again with the same email (any case) shows the same spot instead of a duplicate.
   await page.goto('/waitlist');
@@ -139,15 +146,8 @@ test('new visitors at / land on the waitlist with their link details kept; the d
   await expect(page.getByRole('link', { name: /free credits/ })).toBeVisible();
 });
 
-test('after joining, one tap shares your link on X or by text', async ({ page }) => {
-  const me = await join(page, { email: email('ws') });
-  const x = await page.getByTestId('share-x').getAttribute('href');
-  expect(x).toMatch(/^https:\/\/x\.com\/intent\/post\?/);
-  expect(decodeURIComponent(x!)).toContain(`r=${me.code}`);
-  expect(decodeURIComponent(x!)).toContain(`#${me.position} in line`);
-  const sms = await page.getByTestId('share-sms').getAttribute('href');
-  expect(sms).toMatch(/^sms:/);
-  expect(decodeURIComponent(sms!)).toContain(`r=${me.code}`);
+test('after joining, the Discord invite is one tap away', async ({ page }) => {
+  await join(page, { email: email('ws') });
   await expect(page.getByTestId('discord')).toHaveAttribute('href', /^https:\/\/discord\.gg\//);
 });
 
@@ -177,4 +177,16 @@ test('analytics counts views and signups by source and campaign; players cannot 
   await player.page.goto('/admin/analytics');
   await expect(player.page.getByText(/could not be found|not found|404/i).first()).toBeVisible();
   await expect(player.page.getByText(campaign)).toBeHidden();
+});
+
+test('on a phone, a form error scrolls into view and takes focus after tapping Claim my spot @mobile', async ({ page }) => {
+  await page.goto('/waitlist');
+  const form = page.getByRole('form', { name: 'Join the waitlist' });
+  await form.evaluate((f: HTMLFormElement) => (f.noValidate = true));
+  await form.getByLabel('Email', { exact: true }).fill('not-an-email');
+  await form.getByRole('button', { name: 'Claim my spot' }).click();
+  const alert = form.getByRole('alert');
+  await expect(alert).toHaveText('Enter a valid email address.');
+  await expect(alert).toBeFocused();
+  await expect(alert).toBeInViewport();
 });

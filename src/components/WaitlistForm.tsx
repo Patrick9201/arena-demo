@@ -1,5 +1,5 @@
 'use client';
-import { useActionState } from 'react';
+import { useActionState, useEffect, useRef } from 'react';
 import { joinWaitlist, type WaitlistFormState } from '@/lib/waitlist-actions';
 import { GAMES, US_STATES } from '@/lib/config';
 import { attribute } from '@/lib/attribution';
@@ -7,6 +7,14 @@ import { attribute } from '@/lib/attribution';
 export default function WaitlistForm() {
   const [state, action, pending] = useActionState<WaitlistFormState, FormData>(joinWaitlist, {});
   const v = state.values;
+  // On phones the error sits above the fold after tapping "Claim my spot". Bring it into view
+  // and move focus to it so people (and screen readers) see what to fix.
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!state.error) return;
+    errorRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    errorRef.current?.focus({ preventScroll: true });
+  }, [state]);
   // The referral code rides in the page URL (?r=code). Reading it at submit time keeps this
   // form fully static, so it renders instantly and never gets swapped out while someone types.
   const submit = (form: FormData) => {
@@ -23,7 +31,7 @@ export default function WaitlistForm() {
         <label>Website <input name="website" tabIndex={-1} autoComplete="off" /></label>
       </div>
       {state.error && (
-        <p role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{state.error}</p>
+        <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200">{state.error}</p>
       )}
       <div>
         <label htmlFor="wl-email" className="lp-label">Email</label>
