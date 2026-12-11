@@ -27,6 +27,13 @@ async function Status({ params, searchParams }: Props) {
   const h = site ? null : await headers();
   const host = h ? h.get('x-forwarded-host') ?? h.get('host') ?? '' : '';
   const full = site ? `${site}${share}` : host ? `${h!.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}${share}` : share;
+  // One-tap shares. The ?r= code still gives the referral boost; utm tags show which channel worked.
+  const tagged = (source: string) => `${full}&utm_source=${source}&utm_campaign=share`;
+  // Copy from Marketing. Only the inviter moves up, so it never promises the friend a boost.
+  const xText = 'I just got my Founder spot on Rematchr. 1v1s and squad matches on the games we already play, settled with proof. Think you can take me? Join and run it back:';
+  const smsText = 'Got on the Rematchr founding list. 1v1s and squad matches, settled with proof. Join with my link so I move up the line:';
+  const xHref = `https://x.com/intent/post?text=${encodeURIComponent(xText)}&url=${encodeURIComponent(tagged('x'))}`;
+  const smsHref = `sms:?&body=${encodeURIComponent(`${smsText} ${tagged('sms')}`)}`;
   return (
     <>
       <p className="text-sm font-medium uppercase tracking-widest text-white/60">
@@ -45,7 +52,9 @@ async function Status({ params, searchParams }: Props) {
         </p>
         <p className="mt-5 break-all rounded-lg border border-white/10 bg-black/40 p-3 font-mono text-sm" data-testid="share-link">{full}</p>
         <div className="mt-4 flex flex-wrap gap-3 [&_button]:!border-[#C6F432] [&_button]:!text-[#C6F432]">
-          <CopyLink path={share} label="Copy my link" text="I'm in line for Rematchr. Join with my link and we both move up:" />
+          <a href={xHref} target="_blank" rel="noopener noreferrer" className="lp-btn">Share on X</a>
+          <a href={smsHref} className="lp-ghost">Text a friend</a>
+          <CopyLink path={share} label="Copy my link" text="Got on the Rematchr founding list. Join with my link so I move up the line:" />
         </div>
       </div>
       <p className="mt-8 text-sm text-white/55">
