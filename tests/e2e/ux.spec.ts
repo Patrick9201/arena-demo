@@ -25,9 +25,9 @@ test('quick amounts fill the credits box and show what the winner gets @mobile',
   await expect(a.page.getByTestId('payout-preview')).toContainText('Pick 1 to 500');
   await a.page.getByRole('button', { name: '25', exact: true }).click();
   await a.page.selectOption('#game', 'Rocket League');
-  await a.page.click('button:has-text("Lock stake")');
+  await a.page.click('button:has-text("Lock in entry")');
   await expect(a.page).toHaveURL(/\/c\//);
-  await expect(a.page.getByText('Stake 25 cr each')).toBeVisible();
+  await expect(a.page.getByText('Entry: 25 credits each')).toBeVisible();
 });
 
 test('opponent box suggests people you follow', async ({ browser }) => {

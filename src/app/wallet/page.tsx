@@ -5,8 +5,8 @@ import { ledgerFor } from '@/lib/queries';
 const KIND: Record<string, string> = {
   signup_bonus: 'Welcome credits',
   referral_bonus: 'Referral reward',
-  escrow: 'Stake locked',
-  refund: 'Stake returned',
+  escrow: 'Entry held',
+  refund: 'Entry returned',
   payout: 'Match winnings',
 };
 
