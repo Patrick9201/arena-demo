@@ -91,7 +91,7 @@ test('no page crashes for a visitor without an account @mobile', async ({ browse
   }
 });
 
-test('no admin page or button crashes', async ({ browser }) => {
+test('no admin page or button crashes @serial', async ({ browser }) => {
   test.setTimeout(120_000);
   await scenario(browser);
   const admin = await adminPage(browser);

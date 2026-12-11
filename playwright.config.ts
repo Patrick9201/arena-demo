@@ -24,10 +24,13 @@ export default defineConfig({
     ...chrome,
   },
   projects: [
-    { name: 'desktop', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'], ...chrome } },
-    { name: 'mobile', testDir: './tests/e2e', grep: /@mobile/, use: { ...devices['Pixel 7'], ...chrome } },
+    { name: 'desktop', testDir: './tests/e2e', grepInvert: /@serial/, use: { ...devices['Desktop Chrome'], ...chrome } },
+    { name: 'mobile', testDir: './tests/e2e', grep: /@mobile/, grepInvert: /@serial/, use: { ...devices['Pixel 7'], ...chrome } },
+    // Tests that act on everyone's data (the admin crawl clicks Void and "X won" on every dispute)
+    // run alone after the main suites, so they can't settle other tests' matches (#26).
+    { name: 'serial', testDir: './tests/e2e', grep: /@serial/, workers: 1, dependencies: ['desktop', 'mobile'], use: { ...devices['Desktop Chrome'], ...chrome } },
     // Invite-only mode is site-wide, so these run after the main suites.
-    { name: 'beta', testDir: './tests/beta', dependencies: ['desktop', 'mobile'] },
+    { name: 'beta', testDir: './tests/beta', dependencies: ['desktop', 'mobile', 'serial'] },
     { name: 'integrity', testDir: './tests', testMatch: /integrity\.spec\.ts/, dependencies: ['desktop', 'mobile', 'beta'] },
     { name: 'smoke', testDir: './tests/smoke' },
   ],
