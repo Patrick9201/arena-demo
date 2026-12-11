@@ -20,7 +20,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<Re
           <a href="/xbox/start?mode=login" className="btn-ghost w-full">Sign in with Xbox</a>
         </>
       )}
-      <p className="mt-4 text-center text-sm text-muted">New here? <Link href="/signup" className="text-brand">Create an account</Link></p>
+      <p className="mt-4 text-center text-sm text-muted">New here? <Link href="/signup" className="text-brand underline underline-offset-2">Create an account</Link></p>
     </div>
   );
 }

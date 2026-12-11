@@ -17,6 +17,8 @@ export default async function AdminWaitlist() {
         <h1 className="text-2xl font-black">Waitlist</h1>
         <div className="flex gap-2">
           <Link href="/admin" className="btn-ghost">Disputes</Link>
+          <Link href="/admin/analytics" className="btn-ghost">Analytics</Link>
+          <Link href="/admin/invites" className="btn-ghost">Beta invites</Link>
           <a href="/admin/waitlist/export" className="btn-primary" download>Export CSV</a>
         </div>
       </div>
@@ -26,7 +28,7 @@ export default async function AdminWaitlist() {
         <div className="card"><p className="text-xs uppercase text-muted">Top states</p><p className="text-sm font-semibold">{byState.map(([s, n]) => `${s} ${n}`).join(' · ') || '–'}</p></div>
       </div>
       {rows.length === 0 ? (
-        <p className="text-muted">Nobody on the waitlist yet. Share <Link href="/waitlist" className="text-brand">/waitlist</Link>.</p>
+        <p className="text-muted">Nobody on the waitlist yet. Share <Link href="/waitlist" className="text-brand underline underline-offset-2">/waitlist</Link>.</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-left text-sm">

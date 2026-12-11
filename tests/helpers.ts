@@ -87,7 +87,8 @@ export async function accept(page: Page, url: string) {
 
 export async function report(page: Page, url: string, outcome: 'won' | 'lost') {
   await page.goto(url);
-  await page.click(`button:has-text("I ${outcome}")`);
+  // 1v1 says "I won/lost"; team matches say "We won/lost" and every player votes.
+  await page.getByRole('button', { name: new RegExp(`^(I|We) ${outcome}$`) }).click();
   await page.waitForLoadState('networkidle');
 }
 

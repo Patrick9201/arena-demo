@@ -109,7 +109,8 @@ alter table users add column if not exists xbox_verified_at timestamptz;
 create unique index if not exists users_xbox_xuid on users (xbox_xuid);
 
 -- Team matches (1v1 up to 6v6). Every player in a match, including both captains, is in
--- match_players. creator_id captains team A, opponent_id captains team B, and only captains report.
+-- match_players. creator_id captains team A, opponent_id captains team B. In team matches every
+-- player votes on the result (match_players.report = the team they say won); a team's majority decides.
 alter table challenges add column if not exists team_size integer not null default 1;
 alter table challenges add column if not exists winning_team text;
 do $$ begin
@@ -126,6 +127,10 @@ create table if not exists match_players (
   primary key (challenge_id, user_id)
 );
 create index if not exists match_players_user on match_players (user_id);
+alter table match_players add column if not exists report text;
+do $$ begin
+  alter table match_players add constraint match_players_report check (report in ('A','B'));
+exception when duplicate_object then null; end $$;
 -- Backfill 1v1 matches made before team matches existed.
 insert into match_players (challenge_id, user_id, team, joined_at)
   select id, creator_id, 'A', created_at from challenges on conflict do nothing;
@@ -134,3 +139,27 @@ insert into match_players (challenge_id, user_id, team, joined_at)
   where opponent_id is not null and status <> 'open' on conflict do nothing;
 update challenges set winning_team = case when winner_id = creator_id then 'A' else 'B' end
   where status = 'settled' and winning_team is null and winner_id is not null;
+-- Waitlist analytics. No cookies, no IP addresses, no user agents: only where a visit came from.
+-- source: utm_source, else "referral" (?r= link), else the referring site, else "direct".
+alter table waitlist add column if not exists source text;
+alter table waitlist add column if not exists campaign text;
+create table if not exists waitlist_views (
+  id bigserial primary key,
+  source text not null,
+  campaign text,
+  created_at timestamptz not null default now()
+);
+create index if not exists waitlist_views_created on waitlist_views (created_at);
+
+-- Private beta (Pat hands out codes himself). Invite-only signup is a switch on /admin/invites.
+create table if not exists app_settings (
+  key text primary key,
+  value text not null
+);
+create table if not exists beta_invites (
+  code text primary key,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  used_by uuid unique references users(id) on delete set null,
+  used_at timestamptz
+);

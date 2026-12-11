@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { REFERRAL_CREDITS } from '@/lib/config';
+import { REFERRAL_CREDITS, REFERRAL_MIN_MATCHES } from '@/lib/config';
 
 /** Shown on home to players who have never played, so the first visit has a clear path. */
 export default function GetStarted({ hasOpen }: { hasOpen: boolean }) {
   const steps: [string, string, string][] = [
     ['Call someone out', 'Pick a game and an entry. Send it to a friend or post it open.', '/challenges/new'],
     ...(hasOpen ? [['Or take an open challenge', 'Someone is already waiting for an opponent below.', '/challenges'] as [string, string, string]] : []),
-    ['Bring your squad', `Your friend signs up with your link and plays once: you both get ${REFERRAL_CREDITS} credits.`, '/invite'],
+    ['Bring your squad', `Your friend signs up with your link and plays ${REFERRAL_MIN_MATCHES} matches: you both get ${REFERRAL_CREDITS} credits.`, '/invite'],
     ['Find rivals', 'Follow players to see their results in your feed.', '/players'],
   ];
   return (
