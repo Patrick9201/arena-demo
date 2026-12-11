@@ -72,7 +72,7 @@ test('no page or button crashes, for a signed-in player @mobile', async ({ brows
   const pages = [
     '/', '/challenges', '/challenges/new', `/challenges/new?to=${s.b.name}`, '/leaderboard', '/players',
     `/players?q=${s.b.name}`, '/wallet', '/invite', '/settings',
-    `/u/${s.a.name}`, `/u/${s.b.name}`, `/u/${s.b.name}/followers`, `/u/${s.b.name}/following`,
+    `/u/${s.a.name}`, `/u/${s.b.name}`, `/u/${s.b.name}/followers`, `/u/${s.b.name}/following`, `/q/${s.a.name}`, `/q/${s.b.name}`,
     s.live, s.disputed, s.settled,
   ];
   for (const p of pages) await clickEverything(s.b.page, p);
@@ -84,7 +84,7 @@ test('no page crashes for a visitor without an account @mobile', async ({ browse
   test.setTimeout(120_000);
   const s = await scenario(browser);
   const visitor = await (await browser.newContext()).newPage();
-  for (const p of ['/', '/login', '/signup', `/signup?ref=${s.a.name}`, '/leaderboard', `/u/${s.a.name}`, s.open, s.settled, '/no-such-page', '/c/not-a-real-id', '/u/nobody-here-123']) {
+  for (const p of ['/', '/login', '/signup', `/signup?ref=${s.a.name}`, '/leaderboard', `/u/${s.a.name}`, `/q/${s.a.name}`, s.open, s.settled, '/no-such-page', '/c/not-a-real-id', '/u/nobody-here-123']) {
     await clickEverything(visitor, p);
   }
 });

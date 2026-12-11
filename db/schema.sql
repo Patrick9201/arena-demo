@@ -107,3 +107,28 @@ alter table users add column if not exists xbox_xuid text;
 alter table users add column if not exists xbox_gamertag text;
 alter table users add column if not exists xbox_verified_at timestamptz;
 create unique index if not exists users_xbox_xuid on users (xbox_xuid);
+
+-- Waitlist analytics. No cookies, no IP addresses, no user agents: only where a visit came from.
+-- source: utm_source, else "referral" (?r= link), else the referring site, else "direct".
+alter table waitlist add column if not exists source text;
+alter table waitlist add column if not exists campaign text;
+create table if not exists waitlist_views (
+  id bigserial primary key,
+  source text not null,
+  campaign text,
+  created_at timestamptz not null default now()
+);
+create index if not exists waitlist_views_created on waitlist_views (created_at);
+
+-- Private beta (Pat hands out codes himself). Invite-only signup is a switch on /admin/invites.
+create table if not exists app_settings (
+  key text primary key,
+  value text not null
+);
+create table if not exists beta_invites (
+  code text primary key,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  used_by uuid unique references users(id) on delete set null,
+  used_at timestamptz
+);

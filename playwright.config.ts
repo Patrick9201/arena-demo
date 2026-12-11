@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+// Tests that talk to the database read DATABASE_URL from .env.local, like the app does (#15).
+// Values already in the environment (CI) win.
+if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 
 const PORT = Number(process.env.PORT || 3100);
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
@@ -21,7 +26,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'], ...chrome } },
     { name: 'mobile', testDir: './tests/e2e', grep: /@mobile/, use: { ...devices['Pixel 7'], ...chrome } },
-    { name: 'integrity', testDir: './tests', testMatch: /integrity\.spec\.ts/, dependencies: ['desktop', 'mobile'] },
+    // Invite-only mode is site-wide, so these run after the main suites.
+    { name: 'beta', testDir: './tests/beta', dependencies: ['desktop', 'mobile'] },
+    { name: 'integrity', testDir: './tests', testMatch: /integrity\.spec\.ts/, dependencies: ['desktop', 'mobile', 'beta'] },
     { name: 'smoke', testDir: './tests/smoke' },
   ],
   // Start the built app unless we're pointed at a deployed site.
