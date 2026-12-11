@@ -10,7 +10,7 @@ You need two free accounts: a Postgres database (Neon or Supabase) and Vercel fo
 1. **Database.** Create a free project at [neon.tech](https://neon.tech) (or [supabase.com](https://supabase.com)).
    Copy the connection string (it starts with `postgres://` or `postgresql://`). On Supabase use the
    "Transaction pooler" string.
-2. **Create the tables.** On your computer, with Node.js 22+ installed, in this folder:
+2. **Create the tables** (optional: every Vercel build does this automatically). On your computer, with Node.js 22+ installed, in this folder:
    ```bash
    npm install
    DATABASE_URL="<your connection string>" npm run migrate
