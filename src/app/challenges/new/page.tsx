@@ -1,21 +1,25 @@
 import { requireUser } from '@/lib/auth';
 import { createChallenge } from '@/lib/actions';
 import ErrorBanner from '@/components/ErrorBanner';
+import StakePicker from '@/components/StakePicker';
+import { opponentSuggestions } from '@/lib/queries';
 import { GAMES, MAX_STAKE, RAKE_PERCENT } from '@/lib/config';
 
 export default async function NewChallenge({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
   const sp = await searchParams;
   const to = typeof sp.to === 'string' ? sp.to : '';
+  const suggestions = await opponentSuggestions(me.id);
   return (
     <div className="mx-auto max-w-md">
       <h1 className="mb-1 text-2xl font-black">New challenge</h1>
-      <p className="mb-6 text-sm text-muted">Your stake is locked until the match is settled or you cancel. You have {me.balance.toLocaleString()} credits.</p>
+      <p className="mb-6 text-sm text-muted">Your credits are held until the match is settled or you cancel. You have {me.balance.toLocaleString()} credits.</p>
       <ErrorBanner error={sp.error} />
       <form action={createChallenge} className="space-y-4">
         <div>
           <label className="label" htmlFor="to">Opponent (gamertag)</label>
-          <input className="input" id="to" name="to" defaultValue={to} placeholder="Leave empty for an open challenge" />
+          <input className="input" id="to" name="to" defaultValue={to} list="opponents" autoComplete="off" placeholder="Leave empty for an open challenge" />
+          <datalist id="opponents">{suggestions.map((u) => <option key={u} value={u} />)}</datalist>
         </div>
         <div>
           <label className="label" htmlFor="game">Game</label>
@@ -26,16 +30,12 @@ export default async function NewChallenge({ searchParams }: { searchParams: Pro
         </div>
         <div>
           <label className="label" htmlFor="mode">Mode</label>
-          <input className="input" id="mode" name="mode" placeholder="e.g. 1v1 Gunfight, Ranked 1v1, 3v3 Rumble" maxLength={60} />
+          <input className="input" id="mode" name="mode" placeholder="e.g. Search and Destroy, Gunfight, Ranked" maxLength={60} />
         </div>
-        <div>
-          <label className="label" htmlFor="stake">Stake (credits each)</label>
-          <input className="input" id="stake" name="stake" type="number" min={1} max={MAX_STAKE} defaultValue={50} required />
-          <p className="mt-1 text-xs text-muted">Winner takes the pot minus a {RAKE_PERCENT}% platform fee.</p>
-        </div>
+        <StakePicker max={MAX_STAKE} rake={RAKE_PERCENT} balance={me.balance} />
         <div>
           <label className="label" htmlFor="rules">Rules</label>
-          <textarea className="input" id="rules" name="rules" rows={3} maxLength={500} placeholder="Map, best of, settings, how to report…" />
+          <textarea className="input" id="rules" name="rules" rows={3} maxLength={500} placeholder="Optional: map, best of, settings" />
         </div>
         <button className="btn-primary w-full">Lock stake and create</button>
       </form>

@@ -6,6 +6,7 @@ import { REFERRAL_CREDITS, SIGNUP_CREDITS } from '@/lib/config';
 export default async function Signup({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const ref = typeof sp.ref === 'string' ? sp.ref : '';
+  const gamertag = typeof sp.gamertag === 'string' ? sp.gamertag.slice(0, 20) : '';
   return (
     <div className="mx-auto max-w-sm">
       <h1 className="mb-1 text-2xl font-black">Create your account</h1>
@@ -16,7 +17,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
       <ErrorBanner error={sp.error} />
       <form action={signup} className="space-y-4">
         <input type="hidden" name="ref" value={ref} />
-        <div><label className="label" htmlFor="username">Gamertag</label><input className="input" id="username" name="username" required minLength={3} maxLength={20} autoComplete="username" /></div>
+        <div><label className="label" htmlFor="username">Gamertag</label><input className="input" id="username" name="username" required minLength={3} maxLength={20} autoComplete="username" defaultValue={gamertag} /></div>
         <div><label className="label" htmlFor="password">Password</label><input className="input" id="password" name="password" type="password" required minLength={8} autoComplete="new-password" /></div>
         <label className="flex items-center gap-2 text-sm text-muted"><input type="checkbox" name="age" required /> I am 18 or older</label>
         <p className="text-xs text-muted">

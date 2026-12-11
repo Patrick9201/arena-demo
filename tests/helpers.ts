@@ -43,7 +43,18 @@ export async function adminPage(browser: Browser) {
   await page.fill('#password', PASSWORD);
   await page.click('button:has-text("Log in")');
   await page.waitForLoadState('networkidle');
-  if (page.url().includes('/login')) await signup(page, name);
+  if (page.url().includes('/login')) {
+    // First use on a fresh database. Another worker may create it at the same moment,
+    // so if the name is taken by then, just log in.
+    await page.goto('/signup');
+    await page.fill('#username', name);
+    await page.fill('#password', PASSWORD);
+    await page.check('input[name=age]');
+    await page.click('button:has-text("Sign up")');
+    await page.waitForLoadState('networkidle');
+    if (page.url().includes('/signup')) await login(page, name);
+  }
+  await expect(page).toHaveURL(/\/$/);
   return page;
 }
 
@@ -76,5 +87,19 @@ export async function accept(page: Page, url: string) {
 export async function report(page: Page, url: string, outcome: 'won' | 'lost') {
   await page.goto(url);
   await page.click(`button:has-text("I ${outcome}")`);
+  await page.waitForLoadState('networkidle');
+}
+
+/** A real 1x1 PNG. Append a marker (e.g. "WINNER:A") to steer the fake Claude API. */
+export const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+export const pngWith = (marker: string) => Buffer.concat([PNG, Buffer.from(marker)]);
+
+export async function upload(page: Page, url: string, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.goto(url);
+  await page.setInputFiles('#proof', file);
+  await page.getByRole('button', { name: 'Upload proof' }).click();
   await page.waitForLoadState('networkidle');
 }
