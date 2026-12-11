@@ -18,6 +18,8 @@ export const ADMIN_USERNAMES = (process.env.ADMIN_USERNAMES || '')
   .filter(Boolean);
 export const PROOF_MAX_BYTES = 3 * 1024 * 1024;
 export const PROOF_MAX_PER_PLAYER = 3;
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'playrematchr@gmail.com';
+export const POLICIES_UPDATED = 'December 11, 2026';
 /** Cheapest Claude model with vision; reads proof screenshots for admins. */
 export const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
 export const AI_ENABLED = !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_BASE_URL);
@@ -40,3 +42,8 @@ export const US_STATES: [string, string][] = [
 export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;
 /** Largest team match, e.g. 6v6. */
 export const MAX_TEAM_SIZE = 6;
+
+/** Waitlist growth goal shown on /admin/analytics: GOAL signups within HOURS of START. */
+export const WAITLIST_GOAL = Number(process.env.WAITLIST_GOAL || 100);
+export const WAITLIST_GOAL_START = process.env.WAITLIST_GOAL_START || '2026-12-11T05:00:00Z'; // midnight ET, Dec 11
+export const WAITLIST_GOAL_HOURS = Number(process.env.WAITLIST_GOAL_HOURS || 24);

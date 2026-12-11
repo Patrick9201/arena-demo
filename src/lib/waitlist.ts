@@ -16,6 +16,7 @@ export type WaitlistRow = {
   gamertag: string;
   state: string;
   games: string[];
+  rival: string | null;
   code: string;
   referrer: string | null;
   referrals: number;
@@ -53,7 +54,7 @@ export async function waitlistStatus(code: string): Promise<WaitlistStatus | nul
 /** Full list for admins, best position first. */
 export async function waitlistAll(): Promise<WaitlistRow[]> {
   return sql<WaitlistRow[]>`
-    select r.id::text, r.email, r.gamertag, r.state, r.games, r.code, r.referrals, r.position, r.created_at,
+    select r.id::text, r.email, r.gamertag, r.state, r.games, r.rival, r.code, r.referrals, r.position, r.created_at,
            p.gamertag as referrer
     from (${ranked(WAITLIST_BOOST)}) r left join waitlist p on p.id = r.referred_by
     order by r.position`;

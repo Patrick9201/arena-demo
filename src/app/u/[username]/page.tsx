@@ -9,7 +9,13 @@ import XboxBadge from '@/components/XboxBadge';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
-  const p = await getProfile(decodeURIComponent(username));
+  let name: string;
+  try {
+    name = decodeURIComponent(username);
+  } catch {
+    notFound(); // malformed percent-encoding, e.g. /u/%E0%A4%A
+  }
+  const p = await getProfile(name);
   if (!p) notFound();
   const me = await currentUser();
   const isMe = me?.id === p.id;

@@ -99,6 +99,8 @@ create table if not exists waitlist (
 );
 create unique index if not exists waitlist_email_lower on waitlist (lower(email));
 create index if not exists waitlist_referred_by on waitlist (referred_by);
+-- Optional: who they want to beat first. Marketing uses it for rivalry callouts.
+alter table waitlist add column if not exists rival text;
 
 -- Verified Xbox identity (from Sign in with Xbox). Proves the player owns this gamertag.
 alter table users add column if not exists xbox_xuid text;
@@ -137,3 +139,14 @@ insert into match_players (challenge_id, user_id, team, joined_at)
   where opponent_id is not null and status <> 'open' on conflict do nothing;
 update challenges set winning_team = case when winner_id = creator_id then 'A' else 'B' end
   where status = 'settled' and winning_team is null and winner_id is not null;
+-- Waitlist analytics. No cookies, no IP addresses, no user agents: only where a visit came from.
+-- source: utm_source, else "referral" (?r= link), else the referring site, else "direct".
+alter table waitlist add column if not exists source text;
+alter table waitlist add column if not exists campaign text;
+create table if not exists waitlist_views (
+  id bigserial primary key,
+  source text not null,
+  campaign text,
+  created_at timestamptz not null default now()
+);
+create index if not exists waitlist_views_created on waitlist_views (created_at);

@@ -12,9 +12,9 @@ export async function GET() {
   const me = await currentUser();
   if (!isAdmin(me)) return new Response('Not found', { status: 404 });
   const rows = await waitlistAll();
-  const header = ['position', 'gamertag', 'email', 'state', 'games', 'referrals', 'invited_by', 'code', 'joined_at'];
+  const header = ['position', 'gamertag', 'email', 'state', 'games', 'referrals', 'invited_by', 'rival', 'code', 'joined_at'];
   const lines = rows.map((r) =>
-    [r.position, r.gamertag, r.email, r.state, r.games.join('; '), r.referrals, r.referrer, r.code, r.created_at].map(cell).join(','),
+    [r.position, r.gamertag, r.email, r.state, r.games.join('; '), r.referrals, r.referrer, r.rival, r.code, r.created_at].map(cell).join(','),
   );
   return new Response([header.join(','), ...lines].join('\r\n') + '\r\n', {
     headers: {
