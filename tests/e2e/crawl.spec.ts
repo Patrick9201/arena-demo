@@ -69,11 +69,11 @@ async function scenario(browser: Browser) {
 }
 
 test('no page or button crashes, for a signed-in player @mobile', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const s = await scenario(browser);
   const pages = [
     '/', '/challenges', '/challenges/new', `/challenges/new?to=${s.b.name}`, '/leaderboard', '/players',
-    `/players?q=${s.b.name}`, '/wallet', '/invite', '/settings',
+    `/players?q=${s.b.name}`, '/wallet', '/invite', '/settings', '/messages', '/friends', `/messages/${s.a.name}`,
     `/u/${s.a.name}`, `/u/${s.b.name}`, `/u/${s.b.name}/followers`, `/u/${s.b.name}/following`, `/q/${s.a.name}`, `/q/${s.b.name}`,
     s.live, s.disputed, s.settled,
   ];
@@ -96,6 +96,7 @@ test('no admin page or button crashes', async ({ browser }) => {
   await scenario(browser);
   const admin = await adminPage(browser);
   await clickEverything(admin, '/admin');
+  await clickEverything(admin, '/admin/reports');
 });
 
 test('bad input never crashes a form', async ({ browser }) => {

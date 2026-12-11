@@ -41,6 +41,7 @@ test('opponent box suggests people you follow', async ({ browser }) => {
 });
 
 test('match page says what to do next and updates without a reload @mobile', async ({ browser }) => {
+  test.setTimeout(90_000); // waits on up to two 12-second auto-refreshes
   const a = await newPlayer(browser, 'na');
   const b = await newPlayer(browser, 'nb');
   const url = await createChallenge(a.page, { stake: 30 });

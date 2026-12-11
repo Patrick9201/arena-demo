@@ -2,9 +2,11 @@ import Link from 'next/link';
 import { currentUser, isAdmin } from '@/lib/auth';
 import { logout } from '@/lib/actions';
 import { APP_NAME } from '@/lib/config';
+import { unreadCount } from '@/lib/messages';
 
 export default async function Nav() {
   const me = await currentUser();
+  const unread = me ? await unreadCount(me.id) : 0;
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-bg/90 backdrop-blur">
       <nav className="mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
@@ -21,7 +23,11 @@ export default async function Nav() {
               <Link href="/challenges" className="text-muted hover:text-white">Challenges</Link>
               <Link href="/leaderboard" className="text-muted hover:text-white">Leaderboard</Link>
               <Link href="/players" className="text-muted hover:text-white">Players</Link>
+              <Link href="/messages" className="whitespace-nowrap text-muted hover:text-white">
+                Messages{unread > 0 && <span className="ml-1 rounded-full bg-brand px-1.5 text-xs font-bold text-black" aria-label={`${unread} unread`}>{unread}</span>}
+              </Link>
               {isAdmin(me) && <Link href="/admin" className="text-muted hover:text-white">Disputes</Link>}
+              {isAdmin(me) && <Link href="/admin/reports" className="text-muted hover:text-white">Reports</Link>}
               <form action={logout} className="ml-auto sm:ml-0"><button className="whitespace-nowrap text-muted hover:text-white">Log out</button></form>
             </div>
           </>

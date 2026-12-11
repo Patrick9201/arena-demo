@@ -39,7 +39,9 @@ export async function betaInvites() {
           and u.id in (c.creator_id, c.opponent_id)) as matches,
       (select count(*)::int from challenges c
         where u.id in (c.creator_id, c.opponent_id)
-          and (c.status = 'disputed' or (c.status = 'settled' and c.creator_report is distinct from c.opponent_report))) as disputes,
+          -- Both players reported and named different winners (open, settled or voided).
+          and c.creator_report is not null and c.opponent_report is not null
+          and c.creator_report <> c.opponent_report) as disputes,
       (select max(coalesce(c.settled_at, c.accepted_at, c.created_at)) from challenges c
         where u.id in (c.creator_id, c.opponent_id)) as last_match_at
     from beta_invites i left join users u on u.id = i.used_by
