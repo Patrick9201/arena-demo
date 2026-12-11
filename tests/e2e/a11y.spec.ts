@@ -7,7 +7,7 @@ import { accept, createChallenge, newPlayer, report } from '../helpers';
 async function scan(page: Page, path: string) {
   await page.goto(path);
   await page.waitForLoadState('networkidle');
-  const r = await new AxeBuilder({ page }).exclude('[aria-hidden="true"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   const bad = r.violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${path}: ${v.id} (${v.impact}) ${v.help} -> ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
@@ -15,7 +15,7 @@ async function scan(page: Page, path: string) {
 }
 
 test('public pages are accessible @mobile', async ({ page }) => {
-  for (const p of ['/waitlist', '/login', '/signup', '/leaderboard']) await scan(page, p);
+  for (const p of ['/waitlist', '/login', '/signup', '/leaderboard', '/terms', '/dispute-rules', '/fair-play', '/privacy', '/help']) await scan(page, p);
 });
 
 test('player pages are accessible @mobile', async ({ browser }) => {
@@ -57,6 +57,7 @@ test('match pages with rivalry, badges and next steps are accessible @mobile', a
   await scan(b.page, url);
   await accept(b.page, url);
   await scan(b.page, url);
+  await scan(b.page, '/'); // home with the Needs you list
   await report(b.page, url, 'lost');
   await scan(a.page, url);
   await scan(a.page, `/u/${a.name}`);
