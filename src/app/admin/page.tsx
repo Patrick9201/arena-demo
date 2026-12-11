@@ -55,11 +55,11 @@ export default async function Admin({ searchParams }: Props) {
               <ProofList proofs={ps} />
               {AI_ENABLED && <AiBox v={verdicts.get(c.id)} proofCount={ps.length} />}
               <div className="flex flex-wrap gap-2">
-                {[{ id: c.creator_id, name: c.creator_name }, { id: c.opponent_id!, name: c.opponent_name! }].map((p) => (
+                {[{ id: c.creator_id, name: c.creator_name, team: 'A' }, { id: c.opponent_id!, name: c.opponent_name!, team: 'B' }].map((p) => (
                   <form key={p.id} action={resolveDispute}>
                     <input type="hidden" name="id" value={c.id} />
                     <input type="hidden" name="winner_id" value={p.id} />
-                    <button className="btn-primary">{p.name} won</button>
+                    <button className="btn-primary">{c.team_size > 1 ? `Team ${p.team} (${p.name}) won` : `${p.name} won`}</button>
                   </form>
                 ))}
                 <form action={resolveDispute}>

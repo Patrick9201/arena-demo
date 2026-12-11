@@ -1,12 +1,12 @@
 import { currentUser, isAdmin } from '@/lib/auth';
 import { getProofImage } from '@/lib/queries';
 
-// Proof screenshots are private: only the two players and admins can see them.
+// Proof screenshots are private: only players in the match and admins can see them.
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const me = await currentUser();
   const proof = await getProofImage(id);
-  const allowed = !!me && !!proof && (isAdmin(me) || me.id === proof.creator_id || me.id === proof.opponent_id);
+  const allowed = !!me && !!proof && (isAdmin(me) || proof.players.includes(me.id));
   if (!proof || !allowed) return new Response('Not found', { status: 404 });
   return new Response(new Uint8Array(proof.data), {
     headers: {

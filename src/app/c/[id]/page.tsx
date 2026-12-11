@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser, isAdmin } from '@/lib/auth';
-import { getChallenge, proofsFor } from '@/lib/queries';
+import { getChallenge, proofsFor, rosterFor } from '@/lib/queries';
 import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
 import XboxBadge from '@/components/XboxBadge';
 import CopyLink from '@/components/CopyLink';
+import TeamRoster from '@/components/TeamRoster';
 import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT } from '@/lib/config';
 
 type Props = {
@@ -38,11 +39,16 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   if (!c) notFound();
   const me = await currentUser();
 
-  const pot = c.stake * 2;
-  const payout = pot - Math.floor((pot * RAKE_PERCENT) / 100);
+  const team = c.team_size > 1;
+  const roster = team ? await rosterFor(c.id) : [];
+  const pot = c.stake * c.team_size * 2;
+  // Team matches: each winner's share. 1v1: the whole payout.
+  const payout = Math.floor((pot - Math.floor((pot * RAKE_PERCENT) / 100)) / c.team_size);
   const isCreator = me?.id === c.creator_id;
   const isOpponent = me?.id === c.opponent_id;
-  const isPlayer = isCreator || isOpponent;
+  const isTeammate = team && roster.some((r) => r.user_id === me?.id);
+  const isPlayer = isCreator || isOpponent || isTeammate;
+  const isCaptain = isCreator || isOpponent;
   const canAccept = !!me && c.status === 'open' && !isCreator && (!c.invited_id || c.invited_id === me.id);
   const myReport = isCreator ? c.creator_report : isOpponent ? c.opponent_report : null;
   const canSeeProof = isPlayer || isAdmin(me);
@@ -56,20 +62,39 @@ export default async function ChallengePage({ params, searchParams }: Props) {
       <div className="card">
         <div className="flex items-center justify-between text-xs text-muted">
           <span>{c.game}{c.mode ? ` · ${c.mode}` : ''}</span>
-          <span>Stake {c.stake} cr each · winner gets {payout} cr</span>
+          <span>
+            {team ? `${c.team_size}v${c.team_size} · ${c.stake} cr per player · each winner gets ${payout} cr` : `Stake ${c.stake} cr each · winner gets ${payout} cr`}
+          </span>
         </div>
+        {team ? (
+          <TeamRoster
+            id={c.id}
+            teamSize={c.team_size}
+            stake={c.stake}
+            status={c.status}
+            roster={roster}
+            captains={{ A: c.creator_id, B: c.opponent_id }}
+            meId={me?.id ?? null}
+            canJoinB={!!c.opponent_id || !c.invited_id || c.invited_id === me?.id}
+            winningTeam={c.winning_team}
+            signupHref={`/signup?ref=${encodeURIComponent(c.creator_name)}`}
+          />
+        ) : (
         <div className="mt-6 flex items-center gap-4">
           <Player name={c.creator_name} tag="Challenger" xbox={c.creator_xbox} />
           <span className="text-2xl font-black text-muted">VS</span>
           <Player name={c.opponent_name ?? c.invited_name} xbox={c.opponent_name ? c.opponent_xbox : null} tag={c.opponent_name ? 'Opponent' : c.invited_name ? 'Invited' : 'Opponent'} />
         </div>
+        )}
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>
 
       {c.status === 'settled' && (
         <div className="card border-brand/50 text-center">
           <p className="text-sm text-muted">Final</p>
-          <p className="mt-1 text-2xl font-black text-brand">{c.winner_name} wins {payout} cr</p>
+          <p className="mt-1 text-2xl font-black text-brand">
+            {team ? `Team ${c.winning_team} wins · ${payout} cr each` : `${c.winner_name} wins ${payout} cr`}
+          </p>
         </div>
       )}
       {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and stakes were returned.</div>}
@@ -81,13 +106,13 @@ export default async function ChallengePage({ params, searchParams }: Props) {
 
       {c.status === 'open' && (
         <div className="flex flex-wrap gap-3">
-          {canAccept && (
+          {canAccept && !team && (
             <form action={acceptChallenge}>
               <input type="hidden" name="id" value={c.id} />
               <button className="btn-primary">Accept and lock {c.stake} cr</button>
             </form>
           )}
-          {!me && <Link href={`/signup?ref=${encodeURIComponent(c.creator_name)}`} className="btn-primary">Sign up to accept</Link>}
+          {!me && !team && <Link href={`/signup?ref=${encodeURIComponent(c.creator_name)}`} className="btn-primary">Sign up to accept</Link>}
           {isCreator && (
             <>
               <CopyLink path={`/c/${c.id}`} label="Share challenge link" text={`${c.creator_name} challenged you on ${c.game}`} />
@@ -100,7 +125,10 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
       )}
 
-      {c.status === 'accepted' && isPlayer && (
+      {c.status === 'accepted' && isTeammate && !isCaptain && (
+        <div className="card text-center text-muted">Your team captain reports the result. You can still add scoreboard proof below.</div>
+      )}
+      {c.status === 'accepted' && isCaptain && (
         <div className="card space-y-3">
           {myReport ? (
             <p className="text-sm text-muted">You reported a result. Waiting for your opponent to report.</p>

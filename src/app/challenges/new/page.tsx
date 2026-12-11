@@ -1,7 +1,7 @@
 import { requireUser } from '@/lib/auth';
 import { createChallenge } from '@/lib/actions';
 import ErrorBanner from '@/components/ErrorBanner';
-import { GAMES, MAX_STAKE, RAKE_PERCENT } from '@/lib/config';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, RAKE_PERCENT } from '@/lib/config';
 
 export default async function NewChallenge({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
@@ -18,6 +18,15 @@ export default async function NewChallenge({ searchParams }: { searchParams: Pro
           <input className="input" id="to" name="to" defaultValue={to} placeholder="Leave empty for an open challenge" />
         </div>
         <div>
+          <label className="label" htmlFor="team_size">Match size</label>
+          <select className="input" id="team_size" name="team_size" defaultValue="1">
+            {Array.from({ length: MAX_TEAM_SIZE }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>{n === 1 ? '1v1' : `${n}v${n} team match`}</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted">Team match: every player locks the same stake, and the winning team splits the losing team&apos;s credits. In a team match the opponent you name captains the other team.</p>
+        </div>
+        <div>
           <label className="label" htmlFor="game">Game</label>
           <select className="input" id="game" name="game" required defaultValue="">
             <option value="" disabled>Pick a game</option>
@@ -26,12 +35,12 @@ export default async function NewChallenge({ searchParams }: { searchParams: Pro
         </div>
         <div>
           <label className="label" htmlFor="mode">Mode</label>
-          <input className="input" id="mode" name="mode" placeholder="e.g. 1v1 Gunfight, Ranked 1v1, 3v3 Rumble" maxLength={60} />
+          <input className="input" id="mode" name="mode" placeholder="e.g. Search and Destroy, Gunfight, Ranked" maxLength={60} />
         </div>
         <div>
-          <label className="label" htmlFor="stake">Stake (credits each)</label>
+          <label className="label" htmlFor="stake">Stake (credits per player)</label>
           <input className="input" id="stake" name="stake" type="number" min={1} max={MAX_STAKE} defaultValue={50} required />
-          <p className="mt-1 text-xs text-muted">Winner takes the pot minus a {RAKE_PERCENT}% platform fee.</p>
+          <p className="mt-1 text-xs text-muted">Winners take the pot minus a {RAKE_PERCENT}% platform fee.</p>
         </div>
         <div>
           <label className="label" htmlFor="rules">Rules</label>

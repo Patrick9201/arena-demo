@@ -8,7 +8,7 @@ import { suggestWinner, suggestWinnerSafely } from './ai';
 import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
-import { GAMES, MAX_STAKE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -103,9 +103,11 @@ export async function createChallenge(form: FormData) {
   const rules = str(form, 'rules').slice(0, 500);
   const stake = Math.floor(Number(form.get('stake')));
   const to = str(form, 'to');
+  const teamSize = Math.floor(Number(form.get('team_size') || 1));
   const self = `/challenges/new${to ? `?to=${encodeURIComponent(to)}` : ''}`;
 
   if (!GAMES.includes(game)) back(self, 'Pick a supported game.');
+  if (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > MAX_TEAM_SIZE) back(self, `Team size must be 1v1 up to ${MAX_TEAM_SIZE}v${MAX_TEAM_SIZE}.`);
   if (!Number.isFinite(stake) || stake < 1 || stake > MAX_STAKE) back(self, `Stake must be between 1 and ${MAX_STAKE} credits.`);
 
   let invitedId: string | null = null;
@@ -120,9 +122,10 @@ export async function createChallenge(form: FormData) {
     const [u] = await tx`select balance from users where id = ${me.id} for update`;
     if (u.balance < stake) return null;
     const [c] = await tx`
-      insert into challenges (creator_id, invited_id, game, mode, rules, stake)
-      values (${me.id}, ${invitedId}, ${game}, ${mode}, ${rules}, ${stake})
+      insert into challenges (creator_id, invited_id, game, mode, rules, stake, team_size)
+      values (${me.id}, ${invitedId}, ${game}, ${mode}, ${rules}, ${stake}, ${teamSize})
       returning id`;
+    await tx`insert into match_players (challenge_id, user_id, team) values (${c.id}, ${me.id}, 'A')`;
     await tx`update users set balance = balance - ${stake} where id = ${me.id}`;
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${c.id}, ${-stake}, 'escrow')`;
     return c.id as string;
@@ -132,24 +135,67 @@ export async function createChallenge(form: FormData) {
   redirect(`/c/${id}`);
 }
 
+/** 1v1: take the other side. Team match: join team B (the default) or team A. */
 export async function acceptChallenge(form: FormData) {
   const me = await requireUser();
   const id = str(form, 'id');
+  const want = str(form, 'team') === 'A' ? 'A' : 'B';
   const err = await sql.begin(async (tx) => {
     const [c] = await tx`select * from challenges where id = ${id} for update`;
     if (!c || c.status !== 'open') return 'This challenge is no longer open.';
-    if (c.creator_id === me.id) return "You can't accept your own challenge.";
-    if (c.invited_id && c.invited_id !== me.id) return 'This challenge was sent to someone else.';
+    if (c.team_size === 1 && c.creator_id === me.id) return "You can't accept your own challenge.";
+    const roster = await tx`select user_id, team from match_players where challenge_id = ${id}`;
+    if (roster.some((r) => r.user_id === me.id)) return 'You are already in this match.';
+    const team = c.team_size === 1 ? 'B' : want;
+    const onTeam = roster.filter((r) => r.team === team).length;
+    if (onTeam >= c.team_size) return `Team ${team} is full.`;
+    // An invite names the other captain: they take the first spot on team B.
+    if (team === 'B' && !c.opponent_id && c.invited_id && c.invited_id !== me.id) return 'This challenge was sent to someone else.';
     const [u] = await tx`select balance from users where id = ${me.id} for update`;
     if (u.balance < c.stake) return 'Not enough credits to match this stake.';
     await tx`update users set balance = balance - ${c.stake} where id = ${me.id}`;
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${id}, ${-c.stake}, 'escrow')`;
-    await tx`update challenges set opponent_id = ${me.id}, status = 'accepted', accepted_at = now() where id = ${id}`;
+    await tx`insert into match_players (challenge_id, user_id, team) values (${id}, ${me.id}, ${team})`;
+    if (team === 'B' && !c.opponent_id) await tx`update challenges set opponent_id = ${me.id} where id = ${id}`;
+    if (roster.length + 1 === c.team_size * 2) await tx`update challenges set status = 'accepted', accepted_at = now() where id = ${id}`;
     return null;
   });
   if (err) back(`/c/${id}`, err);
   revalidatePath(`/c/${id}`);
   redirect(`/c/${id}`);
+}
+
+/** Team match, before it fills: a player (not team A's captain) can drop out and get their stake back. */
+export async function leaveChallenge(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select * from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'open') return 'You can only leave before the match fills.';
+    if (c.creator_id === me.id) return 'You made this challenge. Cancel it instead.';
+    const [p] = await tx`delete from match_players where challenge_id = ${id} and user_id = ${me.id} returning team`;
+    if (!p) return 'You are not in this match.';
+    await tx`update users set balance = balance + ${c.stake} where id = ${me.id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${id}, ${c.stake}, 'refund')`;
+    if (c.opponent_id === me.id) {
+      // Team B's next player (if any) becomes captain.
+      const [next] = await tx`select user_id from match_players where challenge_id = ${id} and team = 'B' order by joined_at limit 1`;
+      await tx`update challenges set opponent_id = ${next?.user_id ?? null} where id = ${id}`;
+    }
+    return null;
+  });
+  if (err) back(`/c/${id}`, err);
+  revalidatePath(`/c/${id}`);
+  redirect(`/c/${id}`);
+}
+
+/** Give every player in a match their stake back. */
+async function refundAll(tx: TransactionSql, id: string, stake: number) {
+  const roster = await tx`select user_id from match_players where challenge_id = ${id}`;
+  for (const r of roster) {
+    await tx`update users set balance = balance + ${stake} where id = ${r.user_id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${r.user_id}, ${id}, ${stake}, 'refund')`;
+  }
 }
 
 export async function cancelChallenge(form: FormData) {
@@ -159,8 +205,7 @@ export async function cancelChallenge(form: FormData) {
     const [c] = await tx`select * from challenges where id = ${id} for update`;
     if (!c || c.status !== 'open' || c.creator_id !== me.id) return 'Only an open challenge you created can be cancelled.';
     await tx`update challenges set status = 'cancelled' where id = ${id}`;
-    await tx`update users set balance = balance + ${c.stake} where id = ${me.id}`;
-    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${id}, ${c.stake}, 'refund')`;
+    await refundAll(tx, id, c.stake);
     return null;
   });
   if (err) back(`/c/${id}`, err);
@@ -168,18 +213,25 @@ export async function cancelChallenge(form: FormData) {
   redirect(`/c/${id}`);
 }
 
-type ChallengeLite = { id: string; stake: number; creator_id: string; opponent_id: string };
+type ChallengeLite = { id: string; stake: number; team_size: number; creator_id: string; opponent_id: string };
 
-async function settle(tx: TransactionSql, c: ChallengeLite, winnerId: string) {
-  const pot = c.stake * 2;
-  const rake = Math.floor((pot * RAKE_PERCENT) / 100);
-  const payout = pot - rake;
-  await tx`update challenges set status = 'settled', winner_id = ${winnerId}, rake = ${rake}, settled_at = now() where id = ${c.id}`;
-  await tx`update users set balance = balance + ${payout} where id = ${winnerId}`;
-  await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${winnerId}, ${c.id}, ${payout}, 'payout')`;
+/** Winning team splits the pot minus the fee evenly; any leftover credit from rounding goes to the fee. */
+async function settle(tx: TransactionSql, c: ChallengeLite, winnerCaptainId: string) {
+  const team = winnerCaptainId === c.creator_id ? 'A' : 'B';
+  const size = c.team_size || 1;
+  const pot = c.stake * size * 2;
+  const each = Math.floor((pot - Math.floor((pot * RAKE_PERCENT) / 100)) / size);
+  const rake = pot - each * size;
+  await tx`update challenges set status = 'settled', winner_id = ${winnerCaptainId}, winning_team = ${team},
+    rake = ${rake}, settled_at = now() where id = ${c.id}`;
+  const roster = await tx`select user_id, team from match_players where challenge_id = ${c.id}`;
+  for (const r of roster.filter((r) => r.team === team)) {
+    await tx`update users set balance = balance + ${each} where id = ${r.user_id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${r.user_id}, ${c.id}, ${each}, 'payout')`;
+  }
 
   // Referral reward: paid to both sides once the referred player finishes a first match.
-  for (const pid of [c.creator_id, c.opponent_id]) {
+  for (const { user_id: pid } of roster) {
     const [p] = await tx`select id, referred_by, referral_paid from users where id = ${pid} for update`;
     if (p?.referred_by && !p.referral_paid) {
       await tx`update users set referral_paid = true, balance = balance + ${REFERRAL_CREDITS} where id = ${p.id}`;
@@ -201,7 +253,7 @@ export async function reportResult(form: FormData) {
     if (!c || c.status !== 'accepted') return 'This match is not waiting for results.';
     const isCreator = c.creator_id === me.id;
     const isOpponent = c.opponent_id === me.id;
-    if (!isCreator && !isOpponent) return 'Only the two players can report.';
+    if (!isCreator && !isOpponent) return c.team_size > 1 ? 'Only the two team captains can report.' : 'Only the two players can report.';
     const other = isCreator ? c.opponent_id : c.creator_id;
     const claimed = outcome === 'won' ? me.id : other;
 
@@ -239,10 +291,7 @@ export async function resolveDispute(form: FormData) {
     if (!c || c.status !== 'disputed') return;
     if (voidMatch) {
       await tx`update challenges set status = 'cancelled', settled_at = now() where id = ${id}`;
-      for (const pid of [c.creator_id, c.opponent_id]) {
-        await tx`update users set balance = balance + ${c.stake} where id = ${pid}`;
-        await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${pid}, ${id}, ${c.stake}, 'refund')`;
-      }
+      await refundAll(tx, id, c.stake);
     } else if (winnerId === c.creator_id || winnerId === c.opponent_id) {
       await settle(tx, c as unknown as ChallengeLite, winnerId);
     }
@@ -275,7 +324,8 @@ export async function uploadProof(form: FormData) {
 
   const err = await sql.begin(async (tx) => {
     const [c] = await tx`select creator_id, opponent_id, status from challenges where id = ${id} for update`;
-    if (!c || (c.creator_id !== me.id && c.opponent_id !== me.id)) return 'Only the two players can add proof.';
+    const [inMatch] = c ? await tx`select 1 from match_players where challenge_id = ${id} and user_id = ${me.id}` : [];
+    if (!c || !inMatch) return 'Only players in this match can add proof.';
     if (c.status !== 'accepted' && c.status !== 'disputed') return 'Proof can only be added while the result is open.';
     const [{ n }] = await tx`select count(*)::int as n from proofs where challenge_id = ${id} and user_id = ${me.id}`;
     if (n >= PROOF_MAX_PER_PLAYER) return `You can add up to ${PROOF_MAX_PER_PLAYER} screenshots per match.`;

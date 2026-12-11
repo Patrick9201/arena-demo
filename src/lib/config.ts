@@ -38,3 +38,5 @@ export const US_STATES: [string, string][] = [
 
 /** Sign in with Xbox: on when a Microsoft app (client) ID is set. */
 export const XBOX_ENABLED = !!process.env.XBOX_CLIENT_ID;
+/** Largest team match, e.g. 6v6. */
+export const MAX_TEAM_SIZE = 6;

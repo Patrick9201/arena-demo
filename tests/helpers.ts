@@ -66,10 +66,11 @@ export async function balance(page: Page) {
 
 export async function createChallenge(
   page: Page,
-  opts: { to?: string; game?: string; mode?: string; stake?: number; rules?: string } = {},
+  opts: { to?: string; game?: string; mode?: string; stake?: number; rules?: string; teamSize?: number } = {},
 ) {
   await page.goto(`/challenges/new${opts.to ? `?to=${encodeURIComponent(opts.to)}` : ''}`);
   await page.selectOption('#game', opts.game ?? 'Halo Infinite');
+  if (opts.teamSize) await page.selectOption('#team_size', String(opts.teamSize));
   if (opts.mode) await page.fill('#mode', opts.mode);
   if (opts.rules) await page.fill('#rules', opts.rules);
   await page.fill('#stake', String(opts.stake ?? 100));
@@ -102,4 +103,11 @@ export async function upload(page: Page, url: string, file: { name: string; mime
   await page.setInputFiles('#proof', file);
   await page.getByRole('button', { name: 'Upload proof' }).click();
   await page.waitForLoadState('networkidle');
+}
+
+/** Join one side of a team match. */
+export async function joinTeam(page: Page, url: string, team: 'A' | 'B') {
+  await page.goto(url);
+  await page.click(`button:has-text("Join Team ${team}")`);
+  await expect(page.getByRole('button', { name: /Join Team/ })).toHaveCount(0);
 }
