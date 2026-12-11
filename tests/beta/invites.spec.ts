@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { accept, adminPage, balance, createChallenge, PASSWORD, PNG, report, tag, upload } from '../helpers';
+import { accept, adminPage, balance, createChallenge, joinTeam, PASSWORD, PNG, report, tag, upload } from '../helpers';
 
 // Runs after the desktop and mobile suites (its own project), because invite-only
 // mode is site-wide and would block the other tests' sign-ups.
@@ -157,5 +157,49 @@ test('beta rehearsal: two testers run the whole script and the admin page tracks
     const row = admin.getByTestId('invite-row').filter({ has: admin.getByRole('link', { name: t.name, exact: true }) });
     await expect(row.locator('td').nth(4)).toHaveText('3'); // matches
     await expect(row.locator('td').nth(5)).toHaveText('1'); // disputes
+  }
+});
+
+// Step 3 of the tester script: all six testers play one 3v3 (captain A names captain B).
+test('beta rehearsal: six invited testers play a 3v3 and every vote counts', async ({ browser }) => {
+  test.setTimeout(90_000); // six sign-ups and a full match
+  await setMode(true);
+  const testers: { page: Page; name: string }[] = [];
+  for (let i = 0; i < 6; i++) {
+    const code = await makeCode(tag(`t${i}`));
+    const page = await (await browser.newContext()).newPage();
+    const name = tag(`s${i}`);
+    await trySignup(page, name, code);
+    await expect(page).toHaveURL(/\/$/);
+    testers.push({ page, name });
+  }
+  const [capA, a2, a3, capB, b2, b3] = testers;
+
+  const url = await createChallenge(capA.page, { to: capB.name, teamSize: 3, stake: 50, mode: 'Search and Destroy' });
+  await joinTeam(capB.page, url, 'B'); // the named opponent captains team B
+  await joinTeam(a2.page, url, 'A');
+  await joinTeam(b2.page, url, 'B');
+  await joinTeam(a3.page, url, 'A');
+  await joinTeam(b3.page, url, 'B');
+  for (const t of testers) expect(await balance(t.page)).toBe(950);
+
+  // Team A votes "we won"; two of three on team B are a majority, so their second vote settles it.
+  // Entries 300, fee 30, 270 split three ways.
+  for (const t of [capA, a2, a3]) await report(t.page, url, 'won');
+  await report(b2.page, url, 'lost');
+  await b3.page.goto(url);
+  await expect(b3.page.getByTestId('team-vote')).toBeVisible(); // one loser alone doesn't settle it
+  await report(b3.page, url, 'lost');
+  await a3.page.goto(url);
+  await expect(a3.page.getByText('Team A wins · 90 cr each')).toBeVisible();
+  for (const t of [capA, a2, a3]) expect(await balance(t.page)).toBe(1040);
+  for (const t of [capB, b2, b3]) expect(await balance(t.page)).toBe(950);
+
+  // Pat's beta page counts the team match for every tester.
+  await admin.goto('/admin/invites');
+  for (const t of testers) {
+    const row = admin.getByTestId('invite-row').filter({ has: admin.getByRole('link', { name: t.name, exact: true }) });
+    await expect(row.locator('td').nth(4)).toHaveText('1');
+    await expect(row.locator('td').nth(5)).toHaveText('0');
   }
 });
