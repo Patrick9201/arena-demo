@@ -1,6 +1,6 @@
 import type { ChallengeRow } from '@/lib/queries';
 
-const STEPS = ['Posted', 'Accepted', 'Play', 'Report', 'Paid'];
+const STEPS = ['Posted', 'Accepted', 'Play', 'Report', 'Settled'];
 
 /** A progress bar plus one plain sentence on what to do next, for the person looking at the match. */
 export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId: string | null }) {
