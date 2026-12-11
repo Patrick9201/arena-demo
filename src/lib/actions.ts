@@ -9,7 +9,7 @@ import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
-import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
+import { GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS, STALE_MATCH_HOURS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -356,8 +356,10 @@ export async function resolveDispute(form: FormData) {
   const winnerId = str(form, 'winner_id');
   const voidMatch = form.get('void') === '1';
   await sql.begin(async (tx) => {
-    const [c] = await tx`select * from challenges where id = ${id} for update`;
-    if (!c || c.status !== 'disputed') return;
+    const [c] = await tx`select *, (accepted_at < now() - make_interval(hours => ${STALE_MATCH_HOURS})) as stale
+      from challenges where id = ${id} for update`;
+    // Disputes, and matches stuck with no result past STALE_MATCH_HOURS (#50).
+    if (!c || !(c.status === 'disputed' || (c.status === 'accepted' && c.stale))) return;
     if (voidMatch) {
       await tx`update challenges set status = 'cancelled', settled_at = now() where id = ${id}`;
       await refundAll(tx, id, c.stake);
@@ -367,6 +369,28 @@ export async function resolveDispute(form: FormData) {
   });
   revalidatePath('/admin');
   redirect('/admin');
+}
+
+/** #50: no result STALE_MATCH_HOURS after the match started (someone never reported or never voted).
+ *  Any player in the match can send it to an admin, who picks a winner or voids and refunds everyone. */
+export async function escalateMatch(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) back('/', 'Match not found.');
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select status, (accepted_at < now() - make_interval(hours => ${STALE_MATCH_HOURS})) as stale
+      from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'accepted') return 'This match is not waiting for results.';
+    const [mine] = await tx`select 1 from match_players where challenge_id = ${id} and user_id = ${me.id}`;
+    if (!mine) return 'Only players in this match can do that.';
+    if (!c.stale) return `You can send a match to an admin ${STALE_MATCH_HOURS} hours after it starts.`;
+    await tx`update challenges set status = 'disputed' where id = ${id}`;
+    return null;
+  });
+  if (err) back(`/c/${id}`, err);
+  after(() => suggestWinnerSafely(id));
+  revalidatePath(`/c/${id}`);
+  redirect(`/c/${id}`);
 }
 
 /* ---------- Rematch ---------- */

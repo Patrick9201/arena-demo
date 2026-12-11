@@ -1,5 +1,6 @@
 import 'server-only';
 import { sql } from './db';
+import { STALE_MATCH_HOURS } from './config';
 
 export type ChallengeRow = {
   id: string;
@@ -11,6 +12,7 @@ export type ChallengeRow = {
   rake: number;
   created_at: Date;
   settled_at: Date | null;
+  accepted_at: Date | null;
   creator_id: string;
   opponent_id: string | null;
   invited_id: string | null;
@@ -84,8 +86,12 @@ export async function history(userId: string, limit = 50) {
     order by coalesce(h.settled_at, h.created_at) desc limit ${limit}`;
 }
 
+/** Matches an admin needs to decide: disputes, plus matches with no result STALE_MATCH_HOURS after they started (#50). */
 export async function disputes() {
-  return sql<ChallengeRow[]>`${base()} where c.status = 'disputed' order by c.created_at`;
+  return sql<ChallengeRow[]>`${base()}
+    where c.status = 'disputed'
+       or (c.status = 'accepted' and c.accepted_at < now() - make_interval(hours => ${STALE_MATCH_HOURS}))
+    order by c.created_at`;
 }
 
 export type Profile = {
