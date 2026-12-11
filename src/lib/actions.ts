@@ -243,6 +243,47 @@ async function settle(tx: TransactionSql, c: ChallengeLite, winnerCaptainId: str
   }
 }
 
+/** Team matches: every player votes for the team they say won. A team's result counts once a strict
+ *  majority of that team agrees. A team whose majority says it lost concedes and the match settles.
+ *  When both teams' majorities name the same winner it settles; if they name different winners it goes
+ *  to dispute. One player (or one alt account) can't throw or steal a match on their own. */
+async function teamVote(
+  tx: TransactionSql,
+  c: ChallengeLite & { creator_report: string | null; opponent_report: string | null },
+  userId: string,
+  outcome: 'won' | 'lost',
+): Promise<'ok' | 'disputed' | string> {
+  const [mine] = await tx`select team from match_players where challenge_id = ${c.id} and user_id = ${userId}`;
+  if (!mine) return 'Only players in this match can report.';
+  const myTeam = mine.team as 'A' | 'B';
+  const pick = outcome === 'won' ? myTeam : myTeam === 'A' ? 'B' : 'A';
+  await tx`update match_players set report = ${pick} where challenge_id = ${c.id} and user_id = ${userId}`;
+  const rows = await tx`select team, report from match_players where challenge_id = ${c.id}`;
+  const need = Math.floor(c.team_size / 2) + 1;
+  const decided = (t: 'A' | 'B'): 'A' | 'B' | null => {
+    for (const w of ['A', 'B'] as const) if (rows.filter((r) => r.team === t && r.report === w).length >= need) return w;
+    return null;
+  };
+  const a = decided('A');
+  const b = decided('B');
+  const captainOf = (t: 'A' | 'B') => (t === 'A' ? c.creator_id : c.opponent_id!);
+  // Keep the captain-level report columns in step so the dispute view shows what each team claims.
+  await tx`update challenges set creator_report = ${a ? captainOf(a) : null}, opponent_report = ${b ? captainOf(b) : null} where id = ${c.id}`;
+  // A team that concedes settles the match, unless the other team conceded too (that's a dispute).
+  if ((a === 'B' || b === 'A') && !(a === 'B' && b === 'A')) {
+    await settle(tx, c, captainOf(a === 'B' ? 'B' : 'A'));
+    return 'ok';
+  }
+  if (a && b) {
+    if (a === b) await settle(tx, c, captainOf(a));
+    else {
+      await tx`update challenges set status = 'disputed' where id = ${c.id}`;
+      return 'disputed';
+    }
+  }
+  return 'ok';
+}
+
 export async function reportResult(form: FormData) {
   const me = await requireUser();
   const id = str(form, 'id');
@@ -251,9 +292,15 @@ export async function reportResult(form: FormData) {
   const err = await sql.begin(async (tx) => {
     const [c] = await tx`select * from challenges where id = ${id} for update`;
     if (!c || c.status !== 'accepted') return 'This match is not waiting for results.';
+    if (outcome !== 'won' && outcome !== 'lost') return 'Pick won or lost.';
+    if (c.team_size > 1) {
+      const r = await teamVote(tx, c as unknown as ChallengeLite & { creator_report: string | null; opponent_report: string | null }, me.id, outcome);
+      if (r === 'disputed') disputed = true;
+      return r === 'disputed' || r === 'ok' ? null : r;
+    }
     const isCreator = c.creator_id === me.id;
     const isOpponent = c.opponent_id === me.id;
-    if (!isCreator && !isOpponent) return c.team_size > 1 ? 'Only the two team captains can report.' : 'Only the two players can report.';
+    if (!isCreator && !isOpponent) return 'Only the two players can report.';
     const other = isCreator ? c.opponent_id : c.creator_id;
     const claimed = outcome === 'won' ? me.id : other;
 

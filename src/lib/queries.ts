@@ -257,12 +257,12 @@ export async function aiVerdictsFor(challengeIds: string[]) {
   return out;
 }
 
-export type RosterRow = { user_id: string; username: string; team: 'A' | 'B'; xbox_gamertag: string | null };
+export type RosterRow = { user_id: string; username: string; team: 'A' | 'B'; xbox_gamertag: string | null; report: 'A' | 'B' | null };
 
 /** Everyone in a match, captains first, in join order. */
 export async function rosterFor(challengeId: string) {
   return sql<RosterRow[]>`
-    select mp.user_id, u.username, mp.team, u.xbox_gamertag
+    select mp.user_id, u.username, mp.team, u.xbox_gamertag, mp.report
     from match_players mp join users u on u.id = mp.user_id
     join challenges c on c.id = mp.challenge_id
     where mp.challenge_id = ${challengeId}

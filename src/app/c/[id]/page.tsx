@@ -6,6 +6,7 @@ import Rivalry from '@/components/Rivalry';
 import KnowYourOpponent from '@/components/KnowYourOpponent';
 import { trustFor } from '@/lib/badges';
 import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
+import TeamVote from '@/components/TeamVote';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
@@ -136,10 +137,10 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
       )}
 
-      {c.status === 'accepted' && isTeammate && !isCaptain && (
-        <div className="card text-center text-muted">Your team captain reports the result. You can still add scoreboard proof below.</div>
+      {c.status === 'accepted' && team && isPlayer && (
+        <TeamVote id={c.id} roster={roster} teamSize={c.team_size} meId={me!.id} />
       )}
-      {c.status === 'accepted' && isCaptain && (
+      {c.status === 'accepted' && !team && isCaptain && (
         <div className="card space-y-3">
           {myReport ? (
             <p className="text-sm text-muted">You reported a result. Waiting for your opponent to report.</p>

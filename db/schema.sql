@@ -107,7 +107,8 @@ alter table users add column if not exists xbox_verified_at timestamptz;
 create unique index if not exists users_xbox_xuid on users (xbox_xuid);
 
 -- Team matches (1v1 up to 6v6). Every player in a match, including both captains, is in
--- match_players. creator_id captains team A, opponent_id captains team B, and only captains report.
+-- match_players. creator_id captains team A, opponent_id captains team B. In team matches every
+-- player votes on the result (match_players.report = the team they say won); a team's majority decides.
 alter table challenges add column if not exists team_size integer not null default 1;
 alter table challenges add column if not exists winning_team text;
 do $$ begin
@@ -124,6 +125,10 @@ create table if not exists match_players (
   primary key (challenge_id, user_id)
 );
 create index if not exists match_players_user on match_players (user_id);
+alter table match_players add column if not exists report text;
+do $$ begin
+  alter table match_players add constraint match_players_report check (report in ('A','B'));
+exception when duplicate_object then null; end $$;
 -- Backfill 1v1 matches made before team matches existed.
 insert into match_players (challenge_id, user_id, team, joined_at)
   select id, creator_id, 'A', created_at from challenges on conflict do nothing;
