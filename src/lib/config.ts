@@ -19,6 +19,7 @@ export const ADMIN_USERNAMES = (process.env.ADMIN_USERNAMES || '')
 export const PROOF_MAX_BYTES = 3 * 1024 * 1024;
 export const PROOF_MAX_PER_PLAYER = 3;
 export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'playrematchr@gmail.com';
+export const DISCORD_URL = process.env.NEXT_PUBLIC_DISCORD_URL || 'https://discord.gg/GX79XU5HT4';
 export const POLICIES_UPDATED = 'December 11, 2026';
 /** Cheapest Claude model with vision; reads proof screenshots for admins. */
 export const AI_MODEL = process.env.AI_MODEL || 'claude-haiku-5-5';
