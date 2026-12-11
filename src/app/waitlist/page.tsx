@@ -5,6 +5,7 @@ import { sql } from '@/lib/db';
 import { waitlistCount } from '@/lib/waitlist';
 import { GAMES, WAITLIST_BOOST } from '@/lib/config';
 import WaitlistForm from '@/components/WaitlistForm';
+import WaitlistView from '@/components/WaitlistView';
 import { oswald, rubik } from './fonts';
 
 export const metadata: Metadata = {
@@ -65,6 +66,7 @@ async function Inviter({ searchParams }: { searchParams: Promise<Record<string, 
 export default function Landing({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <div className={`landing ${oswald.variable} ${rubik.variable} min-h-screen overflow-x-hidden`}>
+      <WaitlistView />
       {/* Header */}
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Link href="/waitlist" className="display text-2xl font-bold tracking-tight" aria-label="Rematchr home">
