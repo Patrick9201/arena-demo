@@ -1,0 +1,55 @@
+# Free: posts a waitlist pace report (counts only) to issue #40 every 30 minutes.
+# With the PROD_DATABASE_URL secret: full report (pace, sources, campaigns).
+# Without it: reads the public signup counter on the live /waitlist page (shown once 10+ have joined)
+# and comments only when that number changes.
+name: Waitlist pace
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: waitlist-pace
+  cancel-in-progress: true
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HAS_DB: ${{ secrets.PROD_DATABASE_URL != '' }}
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: '40'
+    steps:
+      - uses: actions/checkout@v6
+        if: ${{ env.HAS_DB == 'true' }}
+      - uses: actions/setup-node@v6
+        if: ${{ env.HAS_DB == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+        if: ${{ env.HAS_DB == 'true' }}
+      - name: Post the report
+        if: ${{ env.HAS_DB == 'true' }}
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          node scripts/waitlist-report.mjs > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file report.md
+      - name: Public counter (no database secret)
+        if: ${{ env.HAS_DB != 'true' }}
+        env:
+          SITE: ${{ secrets.PROD_URL || 'https://arena-demo-dusky.vercel.app' }}
+        run: |
+          html=$(curl -fsSL --max-time 30 "$SITE/waitlist") || { echo "::warning::Could not load $SITE/waitlist"; exit 0; }
+          n=$(printf '%s' "$html" | grep -oE '>[0-9,]+</b> players already in line' | grep -oE '[0-9,]+' | head -1 | tr -d ,)
+          if [ -n "$n" ]; then line="**$n** people on the waitlist"; else line="**Fewer than 10** people on the waitlist (the public counter shows from 10)"; fi
+          now=$(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')
+          last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // ""' | sed -n 3p)
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$last" = "$line" ]; then echo "No change: $line"; exit 0; fi
+          printf '### Waitlist count, %s\n\n%s\n\n_Public counter only. Add the PROD_DATABASE_URL secret for pace, sources and campaigns._\n' "$now" "$line" > report.md
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file report.md
