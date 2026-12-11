@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { Geist } from 'next/font/google';
 import './globals.css';
 import Nav from '@/components/Nav';
-import { APP_NAME } from '@/lib/config';
+import { APP_NAME, DISCORD_URL } from '@/lib/config';
 import { POLICY_LINKS } from '@/components/PolicyPage';
 import Link from 'next/link';
 
@@ -27,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="mx-auto max-w-3xl px-4 pb-8 text-center text-xs text-muted">
           <nav aria-label="Policies" className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
             {POLICY_LINKS.map((l) => <Link key={l.href} href={l.href} className="hover:text-white">{l.label}</Link>)}
+            <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white">Discord</a>
           </nav>
           Demo build. Play credits only, no real money, no cash value. 18+.
         </footer>
