@@ -15,7 +15,7 @@ import CopyLink from '@/components/CopyLink';
 import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
-import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, STALE_MATCH_HOURS } from '@/lib/config';
+import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, STALE_MATCH_HOURS, isStale } from '@/lib/config';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -170,7 +170,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           )}
         </div>
       )}
-      {c.status === 'accepted' && isPlayer && c.accepted_at && Date.now() - new Date(c.accepted_at).getTime() > STALE_MATCH_HOURS * 3600_000 && (
+      {c.status === 'accepted' && isPlayer && isStale(c.accepted_at) && (
         <div className="card space-y-2" data-testid="stuck-match">
           <p className="font-semibold">Still no result?</p>
           <p className="text-sm text-muted">
