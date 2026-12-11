@@ -72,3 +72,15 @@ create table if not exists proofs (
   created_at timestamptz not null default now()
 );
 create index if not exists proofs_challenge on proofs (challenge_id, created_at);
+
+-- AI read of proof screenshots: a suggestion for the admin, never a payout.
+create table if not exists ai_verdicts (
+  challenge_id uuid primary key references challenges(id) on delete cascade,
+  suggested_winner uuid references users(id),
+  confidence text not null check (confidence in ('high','medium','low')),
+  score text not null default '',
+  reason text not null default '',
+  model text not null,
+  proof_count integer not null,
+  created_at timestamptz not null default now()
+);
