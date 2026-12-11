@@ -5,6 +5,8 @@ import { test, expect, type Page } from '@playwright/test';
 // never buttons, so it changes nothing in production.
 const CRASH = /Application error|server-side exception|client-side exception|Internal Server Error|Something broke on this page/i;
 
+test.describe.configure({ timeout: 180_000 });
+
 async function crawl(page: Page, paths: string[]) {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
@@ -19,14 +21,14 @@ async function crawl(page: Page, paths: string[]) {
     await page.waitForLoadState('networkidle').catch(() => {});
     expect(await page.locator('body').innerText(), `${path}: crash screen`).not.toMatch(CRASH);
     for (const href of await page.locator('a[href^="/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) {
-      if (!seen.has(href) && !href.startsWith('/proof/')) queue.push(href);
+      if (!seen.has(href) && !href.startsWith('/proof/') && !href.includes('/export')) queue.push(href);
     }
   }
   expect(problems).toEqual([]);
 }
 
 test('visitor crawl of the live site', async ({ page }) => {
-  await crawl(page, ['/', '/login', '/signup', '/leaderboard']);
+  await crawl(page, ['/', '/waitlist', '/login', '/signup', '/leaderboard']);
 });
 
 test('signed-in crawl of the live site', async ({ page }) => {

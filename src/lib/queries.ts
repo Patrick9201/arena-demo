@@ -63,8 +63,13 @@ export async function feed(userId: string, limit = 30) {
     order by c.settled_at desc limit ${limit}`;
 }
 
+/** Accounts made by the automated live check. Kept out of public lists. */
+const LIVE_QA = 'qalive%';
+
 export async function recentResults(limit = 20) {
-  return sql<ChallengeRow[]>`${base()} where c.status = 'settled' order by c.settled_at desc limit ${limit}`;
+  return sql<ChallengeRow[]>`${base()} where c.status = 'settled'
+    and not exists (select 1 from users q where q.id in (c.creator_id, c.opponent_id) and q.username ilike ${LIVE_QA})
+    order by c.settled_at desc limit ${limit}`;
 }
 
 export async function history(userId: string, limit = 50) {
@@ -123,6 +128,7 @@ export async function leaderboard(limit = 50) {
       count(*) filter (where c.winner_id = u.id)::int as wins,
       count(*) filter (where c.winner_id <> u.id)::int as losses
     from users u join challenges c on c.status = 'settled' and (c.creator_id = u.id or c.opponent_id = u.id)
+    where u.username not ilike ${LIVE_QA}
     group by u.id order by wins desc, losses asc limit ${limit}`;
 }
 
@@ -132,7 +138,7 @@ export async function ledgerFor(userId: string) {
 }
 
 export async function searchUsers(q: string) {
-  return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} order by username limit 20`;
+  return sql<{ username: string }[]>`select username from users where username ilike ${'%' + q + '%'} and username not ilike ${LIVE_QA} order by username limit 20`;
 }
 
 export type ProofRow = { id: string; user_id: string; username: string; bytes: number; created_at: Date };
