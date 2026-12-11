@@ -161,3 +161,26 @@ export async function getProofImage(id: string) {
     from proofs p join challenges c on c.id = p.challenge_id where p.id = ${id}`;
   return rows[0] ?? null;
 }
+
+/** Gamertags to suggest in the opponent box: recent opponents first, then people you follow. */
+export async function opponentSuggestions(userId: string, limit = 20) {
+  const rows = await sql<{ username: string }[]>`
+    select username from (
+      select u.username, max(c.created_at) as at, 0 as pri
+      from challenges c join users u on u.id = case when c.creator_id = ${userId} then c.opponent_id else c.creator_id end
+      where (c.creator_id = ${userId} or c.opponent_id = ${userId}) and c.opponent_id is not null
+      group by u.username
+      union all
+      select u.username, f.created_at as at, 1 as pri
+      from follows f join users u on u.id = f.followee_id where f.follower_id = ${userId}
+    ) s group by username order by min(pri), max(at) desc limit ${limit}`;
+  return rows.map((r) => r.username);
+}
+
+/** True when the player has never finished or joined a match (drives the home "Start here" card). */
+export async function isNewPlayer(userId: string) {
+  const [r] = await sql<{ n: number }[]>`
+    select count(*)::int as n from challenges
+    where (creator_id = ${userId} or opponent_id = ${userId}) and status in ('accepted','disputed','settled')`;
+  return r.n === 0;
+}

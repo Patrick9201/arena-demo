@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { currentUser } from '@/lib/auth';
-import { feed, myActive, openChallenges, recentResults } from '@/lib/queries';
+import { feed, isNewPlayer, myActive, openChallenges, recentResults } from '@/lib/queries';
+import GetStarted from '@/components/GetStarted';
 import ChallengeCard from '@/components/ChallengeCard';
 import ErrorBanner from '@/components/ErrorBanner';
 import { APP_NAME, SIGNUP_CREDITS } from '@/lib/config';
@@ -43,12 +44,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     );
   }
 
-  const [active, open, results] = await Promise.all([myActive(me.id), openChallenges(me.id, 10), feed(me.id, 20)]);
+  const [active, open, results, fresh] = await Promise.all([myActive(me.id), openChallenges(me.id, 10), feed(me.id, 20), isNewPlayer(me.id)]);
   const openOthers = open.filter((c) => c.creator_id !== me.id);
 
   return (
     <div className="space-y-8">
       <ErrorBanner error={error} />
+      {fresh && <GetStarted hasOpen={openOthers.length > 0} />}
       <div className="flex flex-wrap gap-3">
         <Link href="/challenges/new" className="btn-primary">+ New challenge</Link>
         <Link href="/invite" className="btn-ghost">Invite friends</Link>

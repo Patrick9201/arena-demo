@@ -7,6 +7,8 @@ import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
 import CopyLink from '@/components/CopyLink';
+import MatchSteps from '@/components/MatchSteps';
+import AutoRefresh from '@/components/AutoRefresh';
 import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT } from '@/lib/config';
 
 type Props = {
@@ -49,6 +51,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   return (
     <div className="space-y-6">
       <ErrorBanner error={error} />
+      {(isPlayer || canAccept) && ['open', 'accepted', 'disputed'].includes(c.status) && <AutoRefresh />}
       <div className="card">
         <div className="flex items-center justify-between text-xs text-muted">
           <span>{c.game}{c.mode ? ` · ${c.mode}` : ''}</span>
@@ -61,6 +64,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>
+      <MatchSteps c={c} viewerId={me?.id ?? null} />
 
       {c.status === 'settled' && (
         <div className="card border-brand/50 text-center">

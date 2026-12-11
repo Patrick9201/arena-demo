@@ -1,0 +1,47 @@
+import type { ChallengeRow } from '@/lib/queries';
+
+const STEPS = ['Posted', 'Accepted', 'Play', 'Report', 'Paid'];
+
+/** A progress bar plus one plain sentence on what to do next, for the person looking at the match. */
+export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId: string | null }) {
+  if (c.status === 'cancelled') return null;
+  const isCreator = viewerId === c.creator_id;
+  const isOpponent = viewerId === c.opponent_id;
+  const myReport = isCreator ? c.creator_report : isOpponent ? c.opponent_report : null;
+  const other = isCreator ? c.opponent_name : c.creator_name;
+
+  let step = 0;
+  let next = '';
+  if (c.status === 'open') {
+    step = 0;
+    if (isCreator) next = c.invited_name
+      ? `Waiting for ${c.invited_name} to accept. Send them the link so they see it.`
+      : 'Waiting for someone to accept. Share the link with your squad to fill the spot faster.';
+    else next = 'Accept to lock your stake. Then add your opponent on Xbox and play.';
+  } else if (c.status === 'accepted') {
+    step = myReport ? 3 : 2;
+    if (isCreator || isOpponent) next = myReport
+      ? `You reported. Waiting on ${other}. This page updates by itself.`
+      : `Add ${other} on Xbox (gamertag: ${other}), play the match, then report the result here. Snap the final scoreboard just in case.`;
+    else next = 'Match in progress.';
+  } else if (c.status === 'disputed') {
+    step = 3;
+    next = 'Results did not match. Upload a scoreboard screenshot below; an admin will decide.';
+  } else if (c.status === 'settled') {
+    step = 4;
+  }
+
+  return (
+    <div className="card space-y-3" data-testid="match-steps">
+      <ol className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide">
+        {STEPS.map((s, i) => (
+          <li key={s} className="flex flex-1 flex-col items-center gap-1">
+            <span className={`h-1.5 w-full rounded-full ${i <= step ? (c.status === 'disputed' && i === step ? 'bg-amber-400' : 'bg-brand') : 'bg-line'}`} />
+            <span className={i === step ? 'text-white' : 'text-muted'}>{s}</span>
+          </li>
+        ))}
+      </ol>
+      {next && <p className="text-sm"><span className="font-semibold text-brand">Next: </span>{next}</p>}
+    </div>
+  );
+}
