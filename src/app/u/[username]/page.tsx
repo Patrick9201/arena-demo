@@ -6,6 +6,7 @@ import { toggleFollow } from '@/lib/actions';
 import { trustFor } from '@/lib/badges';
 import Badges from '@/components/Badges';
 import XboxBadge from '@/components/XboxBadge';
+import { relation } from '@/lib/messages';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -26,6 +27,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
     me && !isMe ? headToHead(me.id, p.id) : null,
     trustFor([p.id]),
   ]);
+  const rel = me && !isMe ? await relation(me.id, p.id) : null;
   const t = trust.get(p.id);
   const showMoney = isMe || p.show_amounts;
   const total = p.wins + p.losses;
@@ -45,7 +47,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
               <Link href={`${path}/following`} className="hover:text-brand"><b>{p.following}</b> <span className="text-muted">following</span></Link>
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {isMe ? (
               <Link href="/settings" className="btn-ghost">Edit profile</Link>
             ) : me ? (
@@ -53,8 +55,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
                 <form action={toggleFollow}>
                   <input type="hidden" name="user_id" value={p.id} />
                   <input type="hidden" name="back" value={path} />
-                  <button className={following ? 'btn-ghost' : 'btn-primary'}>{following ? 'Following' : 'Follow'}</button>
+                  <button className={following ? 'btn-ghost' : 'btn-primary'}>
+                    {following ? (rel?.friends ? 'Friends ✓' : 'Following') : rel?.theyFollow ? 'Add friend back' : 'Follow'}
+                  </button>
                 </form>
+                {rel?.canMessage && <Link href={`/messages/${encodeURIComponent(p.username)}`} className="btn-ghost">Message</Link>}
                 <Link href={`/challenges/new?to=${encodeURIComponent(p.username)}`} className="btn-ghost">Challenge</Link>
               </>
             ) : null}

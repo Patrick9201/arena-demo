@@ -119,3 +119,25 @@ create table if not exists waitlist_views (
   created_at timestamptz not null default now()
 );
 create index if not exists waitlist_views_created on waitlist_views (created_at);
+
+-- Direct messages between players. Only friends (mutual follows) and past opponents can message.
+create table if not exists messages (
+  id bigserial primary key,
+  sender_id uuid not null references users(id) on delete cascade,
+  recipient_id uuid not null references users(id) on delete cascade,
+  body text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  read_at timestamptz,
+  check (sender_id <> recipient_id)
+);
+create index if not exists messages_recipient_unread on messages (recipient_id) where read_at is null;
+create index if not exists messages_pair on messages (least(sender_id, recipient_id), greatest(sender_id, recipient_id), id desc);
+
+-- A block stops messages both ways.
+create table if not exists blocks (
+  blocker_id uuid not null references users(id) on delete cascade,
+  blocked_id uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id),
+  check (blocker_id <> blocked_id)
+);
