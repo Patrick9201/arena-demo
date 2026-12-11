@@ -22,7 +22,7 @@ export default async function Nav() {
             </div>
             <div className="flex w-full items-center gap-4 overflow-x-auto sm:w-auto">
               <Link href="/" className="whitespace-nowrap text-muted hover:text-white">
-                Matches{needs > 0 && <span className="ml-1 rounded-full bg-amber-300 px-1.5 text-xs font-bold text-black" aria-label={`${needs} need you`}>{needs}</span>}
+                Matches{needs > 0 && <span className="ml-1 rounded-full bg-amber-300 px-1.5 text-xs font-bold text-black" aria-hidden="true">{needs}</span>}{needs > 0 && <span className="sr-only"> ({needs} {needs === 1 ? 'needs' : 'need'} you)</span>}
               </Link>
               <Link href="/challenges" className="text-muted hover:text-white">Challenges</Link>
               <Link href="/leaderboard" className="text-muted hover:text-white">Leaderboard</Link>
