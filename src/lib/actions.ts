@@ -9,7 +9,7 @@ import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
-import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS } from './config';
+import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -24,6 +24,12 @@ function str(form: FormData, key: string) {
 
 /* ---------- Accounts ---------- */
 
+/** Only same-site match links, so a link can't bounce people to another site. */
+function safeNext(form: FormData) {
+  const next = str(form, 'next');
+  return /^\/c\/[0-9a-f-]{36}$/i.test(next) ? next : '/';
+}
+
 export async function signup(form: FormData) {
   const username = str(form, 'username');
   const password = str(form, 'password');
@@ -32,6 +38,7 @@ export async function signup(form: FormData) {
   const params = new URLSearchParams();
   if (ref) params.set('ref', ref);
   if (invite) params.set('invite', invite);
+  if (safeNext(form) !== '/') params.set('next', safeNext(form));
   const self = `/signup${params.size ? `?${params}` : ''}`;
   if (!USERNAME_RE.test(username)) back(self, 'Gamertag must be 3 to 20 letters, numbers, spaces or underscores.');
   if (password.length < 8) back(self, 'Password must be at least 8 characters.');
@@ -73,7 +80,7 @@ export async function signup(form: FormData) {
   });
   if (!userId) back(self, 'That invite code has already been used.');
   await createSession(userId);
-  redirect('/');
+  redirect(safeNext(form));
 }
 
 export async function login(form: FormData) {
@@ -299,6 +306,7 @@ async function teamVote(
   const myTeam = mine.team as 'A' | 'B';
   const pick = outcome === 'won' ? myTeam : myTeam === 'A' ? 'B' : 'A';
   await tx`update match_players set report = ${pick} where challenge_id = ${c.id} and user_id = ${userId}`;
+  await tx`update challenges set first_report_at = coalesce(first_report_at, now()) where id = ${c.id}`;
   const rows = await tx`select team, report from match_players where challenge_id = ${c.id}`;
   const need = Math.floor(c.team_size / 2) + 1;
   const decided = (t: 'A' | 'B'): 'A' | 'B' | null => {
@@ -323,6 +331,62 @@ async function teamVote(
     }
   }
   return 'ok';
+}
+
+/** Which team a team's strict majority says won, or null if that team hasn't decided. */
+function teamDecision(rows: { team: string; report: string | null }[], t: 'A' | 'B', size: number): 'A' | 'B' | null {
+  const need = Math.floor(size / 2) + 1;
+  for (const w of ['A', 'B'] as const) if (rows.filter((r) => r.team === t && r.report === w).length >= need) return w;
+  return null;
+}
+
+/**
+ * Deadlines, so credits never stay locked. Runs lazily when a match or the home page loads.
+ * - One side reported and the other stayed silent for REPORT_DEADLINE_HOURS: the reported result stands,
+ *   and the silent side is recorded as a no-show (counts against Fair Play).
+ * - Nobody reported for UNREPORTED_REFUND_DAYS (and no admin decided): cancel and refund everyone.
+ * Rules only; anyone loading a page just applies them. Every credit move writes a ledger row.
+ */
+export async function settleOverdue(matchId?: string) {
+  const due = await sql<{ id: string }[]>`
+    select id from challenges where status = 'accepted'
+      and (first_report_at < now() - make_interval(hours => ${REPORT_DEADLINE_HOURS})
+        or accepted_at < now() - make_interval(days => ${UNREPORTED_REFUND_DAYS}))
+      ${matchId ? sql`and id = ${matchId}` : sql``}
+    limit 20`;
+  for (const { id } of due) {
+    await sql.begin(async (tx) => {
+      const [c] = await tx`select *,
+        coalesce(first_report_at < now() - make_interval(hours => ${REPORT_DEADLINE_HOURS}), false) as report_due,
+        accepted_at < now() - make_interval(days => ${UNREPORTED_REFUND_DAYS}) as refund_due
+        from challenges where id = ${id} for update`;
+      if (!c || c.status !== 'accepted') return;
+      if (c.report_due) {
+        let winner: string | null = null;
+        let silent: 'A' | 'B' | null = null;
+        if (c.team_size > 1) {
+          const rows = await tx<{ team: string; report: string | null }[]>`select team, report from match_players where challenge_id = ${id}`;
+          const a = teamDecision(rows, 'A', c.team_size);
+          const b = teamDecision(rows, 'B', c.team_size);
+          if (a && !rows.some((r) => r.team === 'B' && r.report)) [winner, silent] = [a === 'A' ? c.creator_id : c.opponent_id, 'B'];
+          if (b && !rows.some((r) => r.team === 'A' && r.report)) [winner, silent] = [b === 'A' ? c.creator_id : c.opponent_id, 'A'];
+        } else if (!!c.creator_report !== !!c.opponent_report) {
+          winner = c.creator_report ?? c.opponent_report;
+          silent = c.creator_report ? 'B' : 'A';
+        }
+        if (winner && silent) {
+          await settle(tx, c as unknown as ChallengeLite, winner);
+          await tx`update challenges set no_show_team = ${silent} where id = ${id}`;
+          return;
+        }
+      }
+      // Split or partial team votes past the deadline wait for an admin, up to the refund date.
+      if (c.refund_due) {
+        await refundAll(tx, id, c.stake);
+        await tx`update challenges set status = 'cancelled', settled_at = now() where id = ${id}`;
+      }
+    });
+  }
 }
 
 export async function reportResult(form: FormData) {
@@ -351,7 +415,7 @@ export async function reportResult(form: FormData) {
       return null;
     }
     const col = isCreator ? 'creator_report' : 'opponent_report';
-    await tx`update challenges set ${tx(col)} = ${claimed} where id = ${id}`;
+    await tx`update challenges set ${tx(col)} = ${claimed}, first_report_at = coalesce(first_report_at, now()) where id = ${id}`;
     const otherReport = isCreator ? c.opponent_report : c.creator_report;
     if (otherReport) {
       if (otherReport === claimed) await settle(tx, c as unknown as ChallengeLite, claimed);

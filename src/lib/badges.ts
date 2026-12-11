@@ -30,12 +30,12 @@ export async function trustFor(userIds: string[]) {
       select id, row_number() over (order by created_at, id)::int as n from users order by created_at, id limit ${FOUNDER_LIMIT}
     ),
     mine as (
-      -- Every player in a settled match. bad = this player claimed a winner that didn't hold up.
+      -- Every player in a settled match. bad = this player claimed a winner that didn't hold up, or never reported.
       select mp.user_id as uid, (mp.team = c.winning_team) as won,
         case when c.team_size > 1 then coalesce(mp.report <> c.winning_team, false)
              else coalesce(case when c.creator_id = mp.user_id then c.creator_report
                                 when c.opponent_id = mp.user_id then c.opponent_report end <> c.winner_id, false)
-        end as bad
+        end or coalesce(c.no_show_team = mp.team, false) as bad
       from match_players mp join challenges c on c.id = mp.challenge_id and c.status = 'settled'
       where mp.user_id = any(${userIds}::uuid[])
     )

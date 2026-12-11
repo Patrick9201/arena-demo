@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
+import { settleOverdue } from '@/lib/actions';
 import { feed, isNewPlayer, myActive, openChallenges } from '@/lib/queries';
 import GetStarted from '@/components/GetStarted';
 import NeedsYou from '@/components/NeedsYou';
@@ -14,6 +15,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
   // New visitors see the waitlist page. The play-credit demo intro lives at /demo.
   if (!me) redirect('/waitlist');
+  await settleOverdue();
 
   const [active, open, results, fresh, alerts] = await Promise.all([myActive(me.id), openChallenges(me.id, 10), feed(me.id, 20), isNewPlayer(me.id), alertsFor(me.id)]);
   const openOthers = open.filter((c) => c.creator_id !== me.id);
