@@ -59,3 +59,16 @@ create table if not exists ledger (
   created_at timestamptz not null default now()
 );
 create index if not exists ledger_user on ledger (user_id, created_at desc);
+
+-- Match proof: screenshots players upload for a result. Stored in Postgres so the
+-- demo needs no file-storage service. Images are shrunk in the browser first.
+create table if not exists proofs (
+  id uuid primary key default gen_random_uuid(),
+  challenge_id uuid not null references challenges(id) on delete cascade,
+  user_id uuid not null references users(id),
+  mime text not null check (mime in ('image/jpeg','image/png','image/webp')),
+  bytes integer not null check (bytes > 0),
+  data bytea not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists proofs_challenge on proofs (challenge_id, created_at);

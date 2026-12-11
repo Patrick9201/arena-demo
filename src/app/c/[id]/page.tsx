@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { currentUser } from '@/lib/auth';
-import { getChallenge } from '@/lib/queries';
-import { acceptChallenge, cancelChallenge, reportResult } from '@/lib/actions';
+import { currentUser, isAdmin } from '@/lib/auth';
+import { getChallenge, proofsFor } from '@/lib/queries';
+import { acceptChallenge, cancelChallenge, reportResult, uploadProof } from '@/lib/actions';
+import ProofUpload from '@/components/ProofUpload';
+import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
 import CopyLink from '@/components/CopyLink';
-import { RAKE_PERCENT } from '@/lib/config';
+import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT } from '@/lib/config';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -39,6 +41,10 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const isPlayer = isCreator || isOpponent;
   const canAccept = !!me && c.status === 'open' && !isCreator && (!c.invited_id || c.invited_id === me.id);
   const myReport = isCreator ? c.creator_report : isOpponent ? c.opponent_report : null;
+  const canSeeProof = isPlayer || isAdmin(me);
+  const proofs = canSeeProof && c.status !== 'open' ? await proofsFor(c.id) : [];
+  const myProofs = proofs.filter((p) => p.user_id === me?.id).length;
+  const canAddProof = isPlayer && (c.status === 'accepted' || c.status === 'disputed') && myProofs < PROOF_MAX_PER_PLAYER;
 
   return (
     <div className="space-y-6">
@@ -65,7 +71,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
       {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and stakes were returned.</div>}
       {c.status === 'disputed' && (
         <div className="card border-amber-400/50 text-center text-amber-200">
-          The players reported different winners. An admin will review it; send your clip or screenshot to the admin.
+          The players reported different winners. An admin will review it. Upload a screenshot of the final scoreboard below.
         </div>
       )}
 
@@ -115,6 +121,19 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         </div>
       )}
       {c.status === 'accepted' && !isPlayer && <div className="card text-center text-muted">Match in progress.</div>}
+
+      {canSeeProof && c.status !== 'open' && (c.status !== 'cancelled' || proofs.length > 0) && (
+        <div className="card space-y-3">
+          <p className="font-semibold">Proof</p>
+          {canAddProof && (
+            <p className="text-sm text-muted">
+              Snap the final scoreboard showing both gamertags. Only you, your opponent and admins can see it.
+            </p>
+          )}
+          <ProofList proofs={proofs} />
+          {canAddProof && <ProofUpload id={c.id} action={uploadProof} />}
+        </div>
+      )}
     </div>
   );
 }
