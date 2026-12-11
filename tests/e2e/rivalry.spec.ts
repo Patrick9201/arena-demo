@@ -83,6 +83,6 @@ test('rematch without enough credits lands on a prefilled form with a clear erro
   await b.page.goto(url);
   await b.page.click('button:has-text("Run it back")');
   await b.page.waitForURL(/\/challenges\/new/);
-  await expect(b.page.getByText('Not enough credits for that stake.')).toBeVisible();
+  await expect(b.page.getByText('Not enough credits for that entry.')).toBeVisible();
   await expect(b.page.locator('#to')).toHaveValue(a.name);
 });

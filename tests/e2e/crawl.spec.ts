@@ -106,7 +106,7 @@ test('bad input never crashes a form', async ({ browser }) => {
   await a.page.fill('#stake', '999999');
   await a.page.locator('#stake').evaluate((el: HTMLInputElement) => el.removeAttribute('max'));
   await a.page.click('button:has-text("Lock in entry")');
-  await assertHealthy(a.page, problems, 'stake too high');
+  await assertHealthy(a.page, problems, 'entry too high');
   await a.page.goto('/challenges/new?to=nobody-here-xyz');
   await a.page.selectOption('#game', 'Fortnite');
   await a.page.click('button:has-text("Lock in entry")');

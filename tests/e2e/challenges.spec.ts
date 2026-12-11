@@ -77,7 +77,7 @@ test('guards: no self-accept, invite-only, not enough credits, bad stake', async
   await a.page.selectOption('#game', 'NBA 2K');
   await a.page.fill('#stake', '50');
   await a.page.click('button:has-text("Lock in entry")');
-  await expect(a.page.getByText('Not enough credits for that stake.')).toBeVisible();
+  await expect(a.page.getByText('Not enough credits for that entry.')).toBeVisible();
 });
 
 test('race: two players accept the same open challenge at once, only one gets in', async ({ browser }) => {

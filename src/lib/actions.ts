@@ -130,7 +130,7 @@ export async function createChallenge(form: FormData) {
 
   if (!GAMES.includes(game)) back(self, 'Pick a supported game.');
   if (!Number.isInteger(teamSize) || teamSize < 1 || teamSize > MAX_TEAM_SIZE) back(self, `Team size must be 1v1 up to ${MAX_TEAM_SIZE}v${MAX_TEAM_SIZE}.`);
-  if (!Number.isFinite(stake) || stake < 1 || stake > MAX_STAKE) back(self, `Stake must be between 1 and ${MAX_STAKE} credits.`);
+  if (!Number.isFinite(stake) || stake < 1 || stake > MAX_STAKE) back(self, `Entry must be between 1 and ${MAX_STAKE} credits.`);
 
   let invitedId: string | null = null;
   if (to) {
@@ -152,7 +152,7 @@ export async function createChallenge(form: FormData) {
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${c.id}, ${-stake}, 'escrow')`;
     return c.id as string;
   });
-  if (!id) back(self, 'Not enough credits for that stake.');
+  if (!id) back(self, 'Not enough credits for that entry.');
   revalidatePath('/');
   redirect(`/c/${id}`);
 }
@@ -174,7 +174,7 @@ export async function acceptChallenge(form: FormData) {
     // An invite names the other captain: they take the first spot on team B.
     if (team === 'B' && !c.opponent_id && c.invited_id && c.invited_id !== me.id) return 'This challenge was sent to someone else.';
     const [u] = await tx`select balance from users where id = ${me.id} for update`;
-    if (u.balance < c.stake) return 'Not enough credits to match this stake.';
+    if (u.balance < c.stake) return 'Not enough credits for this entry.';
     await tx`update users set balance = balance - ${c.stake} where id = ${me.id}`;
     await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${id}, ${-c.stake}, 'escrow')`;
     await tx`insert into match_players (challenge_id, user_id, team) values (${id}, ${me.id}, ${team})`;

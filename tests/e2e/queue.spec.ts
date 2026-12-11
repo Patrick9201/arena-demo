@@ -73,5 +73,5 @@ test('a streamer without enough credits gets a clear error, not a crash', async 
   await expect(s.page).toHaveURL(/\/c\//);
   await s.page.goto(`/q/${s.name}`);
   await s.page.getByRole('button', { name: 'Play' }).click();
-  await expect(s.page.getByText('Not enough credits to match this stake.')).toBeVisible();
+  await expect(s.page.getByText('Not enough credits for this entry.')).toBeVisible();
 });
