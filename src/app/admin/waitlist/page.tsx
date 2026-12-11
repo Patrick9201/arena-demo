@@ -31,7 +31,7 @@ export default async function AdminWaitlist() {
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full text-left text-sm">
             <thead className="bg-panel text-xs uppercase text-muted">
-              <tr><th className="p-2">#</th><th className="p-2">Gamertag</th><th className="p-2">Email</th><th className="p-2">State</th><th className="p-2">Refs</th><th className="p-2">Invited by</th><th className="p-2">Games</th></tr>
+              <tr><th className="p-2">#</th><th className="p-2">Gamertag</th><th className="p-2">Email</th><th className="p-2">State</th><th className="p-2">Refs</th><th className="p-2">Invited by</th><th className="p-2">Rival</th><th className="p-2">Games</th></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
@@ -42,6 +42,7 @@ export default async function AdminWaitlist() {
                   <td className="p-2">{r.state}</td>
                   <td className="p-2">{r.referrals}</td>
                   <td className="p-2 text-muted">{r.referrer ?? ''}</td>
+                  <td className="p-2">{r.rival ?? ''}</td>
                   <td className="p-2 text-muted">{r.games.join(', ')}</td>
                 </tr>
               ))}
