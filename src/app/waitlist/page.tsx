@@ -22,12 +22,12 @@ const STEPS = [
   ['01', 'Call your shot', 'Pick the game, the mode and the rules. Send it to a friend or post it for anyone to take.'],
   ['02', 'Lock it in', 'Both entries are held by Rematchr before kickoff. Nobody can back out after a loss.'],
   ['03', 'Run it', 'Play on your console like always. Both players report the result and drop a screenshot.'],
-  ['04', 'Settle it', 'Results match, the winner gets the pot instantly. Results clash, a real person reviews the proof.'],
+  ['04', 'Settle it', 'Results match, the winners collect the play credits instantly. Results clash, a real person reviews the proof.'],
 ] as const;
 
 const WHY = [
   ['Fair by design', 'Screenshot proof on every match, a dispute desk staffed by people, and a public record that follows you. Cheaters run out of opponents fast.'],
-  ['Settled fast', 'When both reports agree the winner gets the pot the moment the match settles. No chasing a friend to pay up.'],
+  ['Settled fast', 'When both reports agree, the winners collect the play credits the moment the match settles. No chasing a friend to settle up.'],
   ['Your rules', 'Best of three? No snipers? First to ten? Write the rules into the challenge so nobody argues about them after.'],
   ['Your record', 'Every win and loss builds your profile. Show off your record, follow rivals, or keep your amounts private.'],
 ] as const;
@@ -89,7 +89,7 @@ export default function Landing({ searchParams }: { searchParams: Promise<Record
               Fair fights.<br /><span className="lime">Run it back.</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-white/75 sm:text-xl">
-              Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Lock it in, run it, and the winner takes the pot the moment the match settles.
+              Run 1v1s or full team matches like 4v4 Search and Destroy, in the games you already play. Lock it in, run it, and the winners collect the play credits the moment the match settles.
               No more &ldquo;I&apos;ll send it later.&rdquo;
             </p>
             <p className="mt-6 text-sm text-white/60"><Suspense fallback={<span>Early access is opening soon.</span>}><Counter /></Suspense></p>
