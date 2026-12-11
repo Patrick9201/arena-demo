@@ -1,15 +1,16 @@
 # Free: every night, check the live site loads and the production ledger balances.
-# Set repository secrets PROD_URL, PROD_DATABASE_URL, and optionally QA_USER / QA_PASS.
+# Optional secrets: PROD_URL (defaults to the live site), PROD_DATABASE_URL (enables the ledger check), QA_USER / QA_PASS (signed-in crawl).
 name: Nightly live check
 on:
   schedule:
-    - cron: '0 9 * * *' # 4 AM Eastern
+    - cron: '0 */6 * * *' # every 6 hours
   workflow_dispatch:
 jobs:
   live:
-    if: ${{ vars.ENABLE_NIGHTLY == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      HAS_DB: ${{ secrets.PROD_DATABASE_URL != '' }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -21,10 +22,11 @@ jobs:
       - name: Smoke test the live site
         run: npm run qa:smoke
         env:
-          BASE_URL: ${{ secrets.PROD_URL }}
+          BASE_URL: ${{ secrets.PROD_URL || 'https://arena-demo-dusky.vercel.app' }}
           QA_USER: ${{ secrets.QA_USER }}
           QA_PASS: ${{ secrets.QA_PASS }}
       - name: Production money integrity
+        if: ${{ env.HAS_DB == 'true' }}
         run: node scripts/check-ledger.mjs
         env:
           DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}

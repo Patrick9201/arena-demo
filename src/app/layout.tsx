@@ -10,6 +10,7 @@ const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 export const metadata: Metadata = {
   title: `${APP_NAME} – challenge your friends`,
   description: 'Challenge friends to console matches for play credits. Demo, no real money.',
+  twitter: { card: 'summary_large_image', site: '@PlayRematchr' },
 };
 
 export const viewport: Viewport = { themeColor: '#0b0d12', width: 'device-width', initialScale: 1 };

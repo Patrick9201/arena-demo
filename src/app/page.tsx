@@ -24,6 +24,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             <Link href="/login" className="btn-ghost">Log in</Link>
           </div>
         </section>
+        <Link href="/waitlist" className="card block text-center hover:border-brand">
+          <span className="font-semibold">The full launch is coming.</span>{' '}
+          <span className="text-brand">Join the waitlist for early access →</span>
+        </Link>
         <section className="grid gap-3 sm:grid-cols-3">
           {[
             ['1. Challenge', 'Pick a game, set the stake, send it to a friend or post it open.'],

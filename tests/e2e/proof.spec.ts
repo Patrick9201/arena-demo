@@ -1,18 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
-import { accept, adminPage, balance, createChallenge, newPlayer, report } from '../helpers';
-
-// A real 1x1 PNG.
-const PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  'base64',
-);
-
-async function upload(page: Page, url: string, file: { name: string; mimeType: string; buffer: Buffer }) {
-  await page.goto(url);
-  await page.setInputFiles('#proof', file);
-  await page.getByRole('button', { name: 'Upload proof' }).click();
-  await page.waitForLoadState('networkidle');
-}
+import { test, expect } from '@playwright/test';
+import { accept, adminPage, balance, createChallenge, newPlayer, PNG, report, upload } from '../helpers';
 
 test('players upload proof in a dispute, admin sees it and settles @mobile', async ({ browser }) => {
   const a = await newPlayer(browser, 'pa');
