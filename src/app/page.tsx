@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
 import { feed, isNewPlayer, myActive, openChallenges } from '@/lib/queries';
 import GetStarted from '@/components/GetStarted';
+import NeedsYou from '@/components/NeedsYou';
+import { alertsFor } from '@/lib/alerts';
 import ChallengeCard from '@/components/ChallengeCard';
 import ErrorBanner from '@/components/ErrorBanner';
 
@@ -13,12 +15,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   // New visitors see the waitlist page. The play-credit demo intro lives at /demo.
   if (!me) redirect('/waitlist');
 
-  const [active, open, results, fresh] = await Promise.all([myActive(me.id), openChallenges(me.id, 10), feed(me.id, 20), isNewPlayer(me.id)]);
+  const [active, open, results, fresh, alerts] = await Promise.all([myActive(me.id), openChallenges(me.id, 10), feed(me.id, 20), isNewPlayer(me.id), alertsFor(me.id)]);
   const openOthers = open.filter((c) => c.creator_id !== me.id);
 
   return (
     <div className="space-y-8">
       <ErrorBanner error={error} />
+      <NeedsYou alerts={alerts} />
       {fresh && <GetStarted hasOpen={openOthers.length > 0} />}
       <div className="flex flex-wrap gap-3">
         <Link href="/challenges/new" className="btn-primary">+ New challenge</Link>
