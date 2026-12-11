@@ -40,7 +40,7 @@ export default async function Admin({ searchParams }: Props) {
       <ErrorBanner error={error} />
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-black">Disputes</h1>
-        <Link href="/admin/waitlist" className="btn-ghost">Waitlist</Link>
+        <div className="flex gap-2"><Link href="/admin/invites" className="btn-ghost">Beta invites</Link><Link href="/admin/waitlist" className="btn-ghost">Waitlist</Link></div>
       </div>
       {rows.length === 0 && <p className="text-muted">No disputes. Nice.</p>}
       <div className="space-y-3">

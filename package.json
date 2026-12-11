@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
-    "qa": "playwright test --project=desktop --project=mobile --project=integrity",
+    "qa": "playwright test --project=desktop --project=mobile --project=beta --project=integrity",
     "qa:smoke": "playwright test --project=smoke",
     "qa:ledger": "node --env-file-if-exists=.env.local scripts/check-ledger.mjs",
     "qa:report": "playwright show-report"

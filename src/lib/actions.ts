@@ -8,6 +8,7 @@ import { suggestWinner, suggestWinnerSafely } from './ai';
 import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
+import { cleanCode, inviteOnly } from './beta';
 import { GAMES, MAX_STAKE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, SIGNUP_CREDITS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
@@ -27,15 +28,26 @@ export async function signup(form: FormData) {
   const username = str(form, 'username');
   const password = str(form, 'password');
   const ref = str(form, 'ref');
-  const self = `/signup${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+  const invite = cleanCode(str(form, 'invite'));
+  const params = new URLSearchParams();
+  if (ref) params.set('ref', ref);
+  if (invite) params.set('invite', invite);
+  const self = `/signup${params.size ? `?${params}` : ''}`;
   if (!USERNAME_RE.test(username)) back(self, 'Gamertag must be 3 to 20 letters, numbers, spaces or underscores.');
   if (password.length < 8) back(self, 'Password must be at least 8 characters.');
   if (form.get('age') !== 'on') back(self, 'You must confirm you are 18 or older.');
 
   const taken = await sql`select 1 from users where lower(username) = lower(${username})`;
   if (taken.length) back(self, 'That gamertag is already taken.');
+  if (!invite && (await inviteOnly())) back(self, 'Rematchr is invite-only right now. Enter your invite code.');
+  if (invite) {
+    const [i] = await sql`select used_by from beta_invites where code = ${invite}`;
+    if (!i) back(self, 'That invite code is not valid.');
+    if (i.used_by) back(self, 'That invite code has already been used.');
+  }
 
   const hash = await bcrypt.hash(password, 10);
+  const CODE_TAKEN = 'invite-code-taken';
   const userId = await sql.begin(async (tx) => {
     const referrer = ref
       ? (await tx`select id from users where lower(username) = lower(${ref})`)[0]
@@ -44,12 +56,22 @@ export async function signup(form: FormData) {
       insert into users (username, password_hash, balance, referred_by)
       values (${username}, ${hash}, ${SIGNUP_CREDITS}, ${referrer?.id ?? null})
       returning id`;
+    if (invite) {
+      // Claim the code in the same transaction, so two people can't use one code.
+      const claimed = await tx`update beta_invites set used_by = ${u.id}, used_at = now()
+        where code = ${invite} and used_by is null returning code`;
+      if (!claimed.length) throw new Error(CODE_TAKEN); // rolls back the new account too
+    }
     await tx`insert into ledger (user_id, amount, kind) values (${u.id}, ${SIGNUP_CREDITS}, 'signup_bonus')`;
     if (referrer) {
       await tx`insert into follows (follower_id, followee_id) values (${u.id}, ${referrer.id}), (${referrer.id}, ${u.id}) on conflict do nothing`;
     }
     return u.id as string;
+  }).catch((e: unknown) => {
+    if (e instanceof Error && e.message === CODE_TAKEN) return null;
+    throw e;
   });
+  if (!userId) back(self, 'That invite code has already been used.');
   await createSession(userId);
   redirect('/');
 }

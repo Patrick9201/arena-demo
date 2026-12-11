@@ -107,3 +107,16 @@ alter table users add column if not exists xbox_xuid text;
 alter table users add column if not exists xbox_gamertag text;
 alter table users add column if not exists xbox_verified_at timestamptz;
 create unique index if not exists users_xbox_xuid on users (xbox_xuid);
+
+-- Private beta (Pat hands out codes himself). Invite-only signup is a switch on /admin/invites.
+create table if not exists app_settings (
+  key text primary key,
+  value text not null
+);
+create table if not exists beta_invites (
+  code text primary key,
+  note text not null default '',
+  created_at timestamptz not null default now(),
+  used_by uuid unique references users(id) on delete set null,
+  used_at timestamptz
+);

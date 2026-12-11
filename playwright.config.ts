@@ -21,7 +21,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop', testDir: './tests/e2e', use: { ...devices['Desktop Chrome'], ...chrome } },
     { name: 'mobile', testDir: './tests/e2e', grep: /@mobile/, use: { ...devices['Pixel 7'], ...chrome } },
-    { name: 'integrity', testDir: './tests', testMatch: /integrity\.spec\.ts/, dependencies: ['desktop', 'mobile'] },
+    // Invite-only mode is site-wide, so these run after the main suites.
+    { name: 'beta', testDir: './tests/beta', dependencies: ['desktop', 'mobile'] },
+    { name: 'integrity', testDir: './tests', testMatch: /integrity\.spec\.ts/, dependencies: ['desktop', 'mobile', 'beta'] },
     { name: 'smoke', testDir: './tests/smoke' },
   ],
   // Start the built app unless we're pointed at a deployed site.
