@@ -1,0 +1,42 @@
+# Free: posts a waitlist pace report (counts only) to issue #40 every 30 minutes.
+# Needs the PROD_DATABASE_URL repository secret (same one the nightly ledger check uses).
+name: Waitlist pace
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: waitlist-pace
+  cancel-in-progress: true
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      HAS_DB: ${{ secrets.PROD_DATABASE_URL != '' }}
+      GH_TOKEN: ${{ github.token }}
+      ISSUE: '40'
+    steps:
+      - uses: actions/checkout@v6
+        if: ${{ env.HAS_DB == 'true' }}
+      - uses: actions/setup-node@v6
+        if: ${{ env.HAS_DB == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --omit=dev --ignore-scripts
+        if: ${{ env.HAS_DB == 'true' }}
+      - name: Post the report
+        if: ${{ env.HAS_DB == 'true' }}
+        env:
+          DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+        run: |
+          node scripts/waitlist-report.mjs > report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file report.md
+      - name: No database secret
+        if: ${{ env.HAS_DB != 'true' }}
+        run: echo "::warning::Set the PROD_DATABASE_URL secret to get waitlist pace reports."
