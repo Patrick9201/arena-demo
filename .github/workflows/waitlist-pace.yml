@@ -1,5 +1,7 @@
 # Free: posts a waitlist pace report (counts only) to issue #40 every 30 minutes.
-# Needs the PROD_DATABASE_URL repository secret (same one the nightly ledger check uses).
+# With the PROD_DATABASE_URL secret: full report (pace, sources, campaigns).
+# Without it: reads the public signup counter on the live /waitlist page (shown once 10+ have joined)
+# and comments only when that number changes.
 name: Waitlist pace
 on:
   schedule:
@@ -37,6 +39,17 @@ jobs:
           node scripts/waitlist-report.mjs > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file report.md
-      - name: No database secret
+      - name: Public counter (no database secret)
         if: ${{ env.HAS_DB != 'true' }}
-        run: echo "::warning::Set the PROD_DATABASE_URL secret to get waitlist pace reports."
+        env:
+          SITE: ${{ secrets.PROD_URL || 'https://arena-demo-dusky.vercel.app' }}
+        run: |
+          html=$(curl -fsSL --max-time 30 "$SITE/waitlist") || { echo "::warning::Could not load $SITE/waitlist"; exit 0; }
+          n=$(printf '%s' "$html" | grep -oE '>[0-9,]+</b> players already in line' | grep -oE '[0-9,]+' | head -1 | tr -d ,)
+          if [ -n "$n" ]; then line="**$n** people on the waitlist"; else line="**Fewer than 10** people on the waitlist (the public counter shows from 10)"; fi
+          now=$(TZ=America/New_York date '+%b %-d, %-I:%M %p ET')
+          last=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE/comments?per_page=100" --jq '[.[] | select(.user.login == "github-actions[bot]")] | last | .body // ""' | sed -n 3p)
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$last" = "$line" ]; then echo "No change: $line"; exit 0; fi
+          printf '### Waitlist count, %s\n\n%s\n\n_Public counter only. Add the PROD_DATABASE_URL secret for pace, sources and campaigns._\n' "$now" "$line" > report.md
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file report.md
