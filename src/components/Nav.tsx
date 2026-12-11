@@ -27,6 +27,7 @@ export default async function Nav() {
                 Messages{unread > 0 && <span className="ml-1 rounded-full bg-brand px-1.5 text-xs font-bold text-black" aria-label={`${unread} unread`}>{unread}</span>}
               </Link>
               {isAdmin(me) && <Link href="/admin" className="text-muted hover:text-white">Disputes</Link>}
+              {isAdmin(me) && <Link href="/admin/reports" className="text-muted hover:text-white">Reports</Link>}
               <form action={logout} className="ml-auto sm:ml-0"><button className="whitespace-nowrap text-muted hover:text-white">Log out</button></form>
             </div>
           </>

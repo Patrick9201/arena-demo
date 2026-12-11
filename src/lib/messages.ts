@@ -2,6 +2,21 @@ import 'server-only';
 import { sql } from './db';
 
 export const MESSAGE_MAX = 1000;
+/** Most messages one player can send in a minute. */
+export const MESSAGES_PER_MINUTE = 20;
+export const REPORT_REASONS = ['Harassment or hate', 'Spam or scam', 'Cheating or match fixing', 'Something else'];
+
+export type Report = { id: number; reporter: string; reported: string; reason: string; details: string; created_at: Date; recent: string[] };
+
+/** Open reports for admins, with the reported player's last messages to the reporter. */
+export async function openReports() {
+  return sql<Report[]>`
+    select r.id, ru.username as reporter, pu.username as reported, r.reason, r.details, r.created_at,
+      coalesce((select array_agg(body order by id desc) from (
+        select id, body from messages where sender_id = r.reported_id and recipient_id = r.reporter_id order by id desc limit 5) m), '{}') as recent
+    from reports r join users ru on ru.id = r.reporter_id join users pu on pu.id = r.reported_id
+    where r.resolved_at is null order by r.created_at limit 100`;
+}
 
 /** Friends = players who follow each other. */
 export async function friendsOf(userId: string) {
@@ -28,7 +43,7 @@ export async function relation(me: string, other: string): Promise<Relation> {
     select
       exists (select 1 from follows where follower_id = ${me} and followee_id = ${other}) as "iFollow",
       exists (select 1 from follows where follower_id = ${other} and followee_id = ${me}) as "theyFollow",
-      exists (select 1 from challenges where opponent_id is not null and
+      exists (select 1 from challenges where status = 'settled' and
         ((creator_id = ${me} and opponent_id = ${other}) or (creator_id = ${other} and opponent_id = ${me}))) as played,
       exists (select 1 from blocks where blocker_id = ${me} and blocked_id = ${other}) as "iBlocked",
       exists (select 1 from blocks where blocker_id = ${other} and blocked_id = ${me}) as "blockedMe"`;

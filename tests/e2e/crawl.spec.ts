@@ -94,6 +94,7 @@ test('no admin page or button crashes', async ({ browser }) => {
   await scenario(browser);
   const admin = await adminPage(browser);
   await clickEverything(admin, '/admin');
+  await clickEverything(admin, '/admin/reports');
 });
 
 test('bad input never crashes a form', async ({ browser }) => {

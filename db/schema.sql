@@ -154,3 +154,16 @@ create table if not exists blocks (
   primary key (blocker_id, blocked_id),
   check (blocker_id <> blocked_id)
 );
+
+-- Players can report abusive messages; admins review them at /admin/reports.
+create table if not exists reports (
+  id bigserial primary key,
+  reporter_id uuid not null references users(id) on delete cascade,
+  reported_id uuid not null references users(id) on delete cascade,
+  reason text not null,
+  details text not null default '',
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz,
+  check (reporter_id <> reported_id)
+);
+create index if not exists reports_open on reports (created_at) where resolved_at is null;
