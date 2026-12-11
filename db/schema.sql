@@ -1,4 +1,4 @@
--- Arena demo schema (play credits only, no real money)
+-- Rematchr demo schema (play credits only, no real money)
 create extension if not exists pgcrypto;
 
 create table if not exists users (
