@@ -23,7 +23,7 @@ export default function CopyLink({ path, label = 'Copy invite link', text }: { p
   const [url, setUrl] = useState('');
 
   async function go() {
-    const full = `${window.location.origin}${path}`;
+    const full = `${process.env.NEXT_PUBLIC_SITE_URL || window.location.origin}${path}`;
     setUrl(full);
     if (navigator.share) {
       try { await navigator.share({ url: full, text }); return; } catch { /* fall back to copy */ }

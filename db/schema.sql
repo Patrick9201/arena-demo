@@ -99,6 +99,8 @@ create table if not exists waitlist (
 );
 create unique index if not exists waitlist_email_lower on waitlist (lower(email));
 create index if not exists waitlist_referred_by on waitlist (referred_by);
+-- Optional: who they want to beat first. Marketing uses it for rivalry callouts.
+alter table waitlist add column if not exists rival text;
 
 -- Verified Xbox identity (from Sign in with Xbox). Proves the player owns this gamertag.
 alter table users add column if not exists xbox_xuid text;

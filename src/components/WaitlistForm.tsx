@@ -40,6 +40,11 @@ export default function WaitlistForm() {
           </select>
         </div>
       </div>
+      <div>
+        <label htmlFor="wl-rival" className="lp-label">Who&apos;s your rival? <span className="normal-case tracking-normal opacity-70">(optional)</span></label>
+        <input id="wl-rival" name="rival" minLength={3} maxLength={20} autoComplete="off"
+          defaultValue={v?.rival} placeholder="Their gamertag" className="lp-input" />
+      </div>
       <fieldset>
         <legend className="lp-label">Games you play <span className="normal-case tracking-normal opacity-70">(optional)</span></legend>
         <div className="flex flex-wrap gap-2" key={v?.games.join('|')}>
