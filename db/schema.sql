@@ -208,3 +208,19 @@ create table if not exists reports (
   check (reporter_id <> reported_id)
 );
 create index if not exists reports_open on reports (created_at) where resolved_at is null;
+
+-- Crews: a friend group with its own leaderboard of matches played inside the group.
+create table if not exists crews (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(name) between 2 and 30),
+  code text not null unique,
+  owner_id uuid not null references users(id),
+  created_at timestamptz not null default now()
+);
+create table if not exists crew_members (
+  crew_id uuid not null references crews(id) on delete cascade,
+  user_id uuid not null references users(id),
+  joined_at timestamptz not null default now(),
+  primary key (crew_id, user_id)
+);
+create index if not exists crew_members_user on crew_members (user_id);

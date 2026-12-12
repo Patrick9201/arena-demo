@@ -10,7 +10,7 @@ export default async function Signup({ searchParams }: { searchParams: Promise<R
   const gamertag = typeof sp.gamertag === 'string' ? sp.gamertag.slice(0, 20) : '';
   const invite = typeof sp.invite === 'string' ? sp.invite.slice(0, 16) : '';
   const needsCode = await inviteOnly();
-  const next = typeof sp.next === 'string' && /^\/c\/[0-9a-f-]{36}$/i.test(sp.next) ? sp.next : '';
+  const next = typeof sp.next === 'string' && /^\/(c\/[0-9a-f-]{36}|crews\/[A-Z0-9]{6})$/i.test(sp.next) ? sp.next : '';
   return (
     <div className="mx-auto max-w-sm">
       <h1 className="mb-1 text-2xl font-black">Create your account</h1>

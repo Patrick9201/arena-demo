@@ -26,6 +26,7 @@ export default async function Nav() {
               </Link>
               <Link href="/challenges" className="text-muted hover:text-white">Challenges</Link>
               <Link href="/leaderboard" className="text-muted hover:text-white">Leaderboard</Link>
+              <Link href="/crews" className="text-muted hover:text-white">Crews</Link>
               <Link href="/players" className="text-muted hover:text-white">Players</Link>
               <Link href="/messages" className="whitespace-nowrap text-muted hover:text-white">
                 Messages{unread > 0 && <span className="ml-1 rounded-full bg-brand px-1.5 text-xs font-bold text-black" aria-label={`${unread} unread`}>{unread}</span>}
