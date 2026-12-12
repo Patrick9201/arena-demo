@@ -1,5 +1,6 @@
 'use server';
 
+import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -9,6 +10,7 @@ import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
+import { CREW_MAX_MEMBERS, CREW_MAX_PER_USER } from './crews';
 import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
@@ -24,10 +26,10 @@ function str(form: FormData, key: string) {
 
 /* ---------- Accounts ---------- */
 
-/** Only same-site match links, so a link can't bounce people to another site. */
+/** Only same-site match and crew links, so a link can't bounce people to another site. */
 function safeNext(form: FormData) {
   const next = str(form, 'next');
-  return /^\/c\/[0-9a-f-]{36}$/i.test(next) ? next : '/';
+  return /^\/(c\/[0-9a-f-]{36}|crews\/[A-Z0-9]{6})$/i.test(next) ? next : '/';
 }
 
 export async function signup(form: FormData) {
@@ -567,4 +569,49 @@ export async function unlinkXbox() {
   await sql`update users set xbox_xuid = null, xbox_gamertag = null, xbox_verified_at = null where id = ${me.id}`;
   revalidatePath('/', 'layout');
   redirect('/settings');
+}
+
+/* ---------- Crews ---------- */
+
+const CREW_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+export async function createCrew(form: FormData) {
+  const me = await requireUser();
+  const name = str(form, 'name').replace(/\s+/g, ' ');
+  if (name.length < 2 || name.length > 30) back('/crews', 'Crew name must be 2 to 30 characters.');
+  const [{ n }] = await sql`select count(*)::int as n from crew_members where user_id = ${me.id}`;
+  if (n >= CREW_MAX_PER_USER) back('/crews', `You can be in up to ${CREW_MAX_PER_USER} crews.`);
+  const bytes = randomBytes(6);
+  const code = Array.from(bytes, (b) => CREW_CODE_CHARS[b % CREW_CODE_CHARS.length]).join('');
+  await sql.begin(async (tx) => {
+    const [c] = await tx`insert into crews (name, code, owner_id) values (${name}, ${code}, ${me.id}) returning id`;
+    await tx`insert into crew_members (crew_id, user_id) values (${c.id}, ${me.id})`;
+  });
+  redirect(`/crews/${code}`);
+}
+
+export async function joinCrew(form: FormData) {
+  const me = await requireUser();
+  const code = str(form, 'code');
+  const self = `/crews/${code}`;
+  const err = await sql.begin(async (tx) => {
+    const [c] = await tx`select id from crews where code = ${code} for update`;
+    if (!c) return 'That crew link is not valid.';
+    const [{ n }] = await tx`select count(*)::int as n from crew_members where crew_id = ${c.id}`;
+    if (n >= CREW_MAX_MEMBERS) return `This crew is full (${CREW_MAX_MEMBERS} players).`;
+    const [{ mine }] = await tx`select count(*)::int as mine from crew_members where user_id = ${me.id}`;
+    if (mine >= CREW_MAX_PER_USER) return `You can be in up to ${CREW_MAX_PER_USER} crews.`;
+    await tx`insert into crew_members (crew_id, user_id) values (${c.id}, ${me.id}) on conflict do nothing`;
+    return null;
+  });
+  if (err) back(self, err);
+  revalidatePath(self);
+  redirect(self);
+}
+
+export async function leaveCrew(form: FormData) {
+  const me = await requireUser();
+  const code = str(form, 'code');
+  await sql`delete from crew_members where user_id = ${me.id} and crew_id = (select id from crews where code = ${code})`;
+  redirect('/crews');
 }
