@@ -112,3 +112,31 @@ export async function joinTeam(page: Page, url: string, team: 'A' | 'B') {
   await page.click(`button:has-text("Join Team ${team}")`);
   await expect(page.getByRole('button', { name: /Join Team/ })).toHaveCount(0);
 }
+
+/** A JPEG-shaped file whose EXIF says it was taken at `when` ("2020:01:01 12:00:00"), with an optional offset. */
+export function jpegTakenAt(when: string, offset?: string, marker = String(Math.random())) {
+  const ascii = (s: string) => Buffer.from(s + '\0', 'ascii');
+  const dto = ascii(when);
+  const off = offset ? ascii(offset) : null;
+  // Little-endian TIFF: header (8) + IFD0 with one entry pointing to the Exif IFD.
+  const ifd0At = 8;
+  const exifAt = ifd0At + 2 + 12 + 4;
+  const n = off ? 2 : 1;
+  const dataAt = exifAt + 2 + n * 12 + 4;
+  const t = Buffer.alloc(dataAt + dto.length + (off ? off.length : 0));
+  t.write('II', 0, 'ascii'); t.writeUInt16LE(42, 2); t.writeUInt32LE(ifd0At, 4);
+  t.writeUInt16LE(1, ifd0At);
+  t.writeUInt16LE(0x8769, ifd0At + 2); t.writeUInt16LE(4, ifd0At + 4); t.writeUInt32LE(1, ifd0At + 6); t.writeUInt32LE(exifAt, ifd0At + 10);
+  t.writeUInt16LE(n, exifAt);
+  t.writeUInt16LE(0x9003, exifAt + 2); t.writeUInt16LE(2, exifAt + 4); t.writeUInt32LE(dto.length, exifAt + 6); t.writeUInt32LE(dataAt, exifAt + 10);
+  dto.copy(t, dataAt);
+  if (off) {
+    t.writeUInt16LE(0x9011, exifAt + 14); t.writeUInt16LE(2, exifAt + 16); t.writeUInt32LE(off.length, exifAt + 18); t.writeUInt32LE(dataAt + dto.length, exifAt + 22);
+    off.copy(t, dataAt + dto.length);
+  }
+  const body = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), t]);
+  const app1 = Buffer.alloc(4); app1.writeUInt16BE(0xffe1, 0); app1.writeUInt16BE(body.length + 2, 2);
+  const com = Buffer.from(marker);
+  const comHead = Buffer.alloc(4); comHead.writeUInt16BE(0xfffe, 0); comHead.writeUInt16BE(com.length + 2, 2);
+  return Buffer.concat([Buffer.from([0xff, 0xd8]), app1, body, comHead, com, Buffer.from([0xff, 0xd9])]);
+}

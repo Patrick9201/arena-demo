@@ -1,5 +1,6 @@
 'use server';
 
+import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -9,6 +10,7 @@ import type { TransactionSql } from 'postgres';
 import { sql } from './db';
 import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
+import { exifTakenAt, type TakenAt } from './exif';
 import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
@@ -512,6 +514,13 @@ function imageType(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | nul
   return null;
 }
 
+/** The browser's EXIF read of the original photo (sent only when it shrank the file). A hint for admins. */
+function takenHint(iso: string, tzKnown: boolean): TakenAt | null {
+  if (!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(iso)) return null;
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) || at.getUTCFullYear() < 2000 ? null : { at, tzKnown };
+}
+
 export async function uploadProof(form: FormData) {
   const me = await requireUser();
   const id = str(form, 'id');
@@ -522,6 +531,9 @@ export async function uploadProof(form: FormData) {
   const buf = Buffer.from(await file.arrayBuffer());
   const mime = imageType(buf);
   if (!mime) back(self, 'Proof must be a JPG, PNG or WebP image.');
+  const sha256 = createHash('sha256').update(buf).digest('hex');
+  // EXIF from the stored bytes; if the browser shrank the photo (dropping EXIF), use its read of the original.
+  const taken = exifTakenAt(buf) ?? takenHint(str(form, 'taken_at'), str(form, 'taken_tz') === '1');
   let disputed = false;
 
   const err = await sql.begin(async (tx) => {
@@ -531,7 +543,8 @@ export async function uploadProof(form: FormData) {
     if (c.status !== 'accepted' && c.status !== 'disputed') return 'Proof can only be added while the result is open.';
     const [{ n }] = await tx`select count(*)::int as n from proofs where challenge_id = ${id} and user_id = ${me.id}`;
     if (n >= PROOF_MAX_PER_PLAYER) return `You can add up to ${PROOF_MAX_PER_PLAYER} screenshots per match.`;
-    await tx`insert into proofs (challenge_id, user_id, mime, bytes, data) values (${id}, ${me.id}, ${mime}, ${buf.length}, ${buf})`;
+    await tx`insert into proofs (challenge_id, user_id, mime, bytes, data, sha256, taken_at, taken_tz)
+      values (${id}, ${me.id}, ${mime}, ${buf.length}, ${buf}, ${sha256}, ${taken?.at ?? null}, ${taken ? taken.tzKnown : null})`;
     disputed = c.status === 'disputed';
     return null;
   });

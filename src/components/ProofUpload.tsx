@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import { exifTakenAt, type TakenAt } from '@/lib/exif';
 
 const MAX_EDGE = 1920;
 const SHRINK_OVER = 800 * 1024;
@@ -25,6 +26,7 @@ async function shrink(file: File): Promise<File> {
 export default function ProofUpload({ id, action }: { id: string; action: (form: FormData) => Promise<void> }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [taken, setTaken] = useState<TakenAt | null>(null);
 
   async function onPick() {
     const el = input.current;
@@ -32,6 +34,8 @@ export default function ProofUpload({ id, action }: { id: string; action: (form:
     if (!el || !file) return;
     setBusy(true);
     const small = await shrink(file);
+    // Shrinking drops the photo's EXIF, so read its "taken" time from the original first.
+    setTaken(small !== file ? exifTakenAt(new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer())) : null);
     if (small !== file) {
       const dt = new DataTransfer();
       dt.items.add(small);
@@ -43,6 +47,8 @@ export default function ProofUpload({ id, action }: { id: string; action: (form:
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="hidden" name="id" value={id} />
+      {taken && <input type="hidden" name="taken_at" value={taken.at.toISOString()} />}
+      {taken && <input type="hidden" name="taken_tz" value={taken.tzKnown ? '1' : '0'} />}
       <label className="sr-only" htmlFor="proof">Screenshot</label>
       <input
         ref={input}

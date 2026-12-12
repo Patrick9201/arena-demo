@@ -72,6 +72,12 @@ create table if not exists proofs (
   created_at timestamptz not null default now()
 );
 create index if not exists proofs_challenge on proofs (challenge_id, created_at);
+-- Proof checks (roadmap #4): a hash of the stored image to catch the same screenshot reused
+-- across matches, and the photo's own "taken" time from EXIF when it has one.
+alter table proofs add column if not exists sha256 text;
+alter table proofs add column if not exists taken_at timestamptz;
+alter table proofs add column if not exists taken_tz boolean;
+create index if not exists proofs_sha256 on proofs (sha256);
 
 -- Report deadline: when the first side reported, and the side that never did (counts against Fair Play).
 alter table challenges add column if not exists first_report_at timestamptz;
