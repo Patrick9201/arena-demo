@@ -11,6 +11,16 @@ export default function ProofList({ proofs }: { proofs: ProofRow[] }) {
             <img src={`/proof/${p.id}`} alt={`Proof from ${p.username}`} className="aspect-video w-full bg-bg object-cover" loading="lazy" />
           </a>
           <p className="mt-1 text-xs text-muted">From {p.username}</p>
+          {p.dup_username && (
+            <p className="mt-1 text-xs text-amber-300" data-testid="proof-flag-dup">
+              {p.dup_same_match ? `Same image ${p.dup_username} uploaded earlier in this match.` : `Same image was used before, in another match (by ${p.dup_username}).`}
+            </p>
+          )}
+          {p.before_match && (
+            <p className="mt-1 text-xs text-amber-300" data-testid="proof-flag-date">
+              Photo dated {p.taken_at?.toISOString().slice(0, 10)}, before this match started.
+            </p>
+          )}
         </li>
       ))}
     </ul>
