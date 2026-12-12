@@ -5,7 +5,7 @@ import { amountsHidden, getChallenge, headToHead, proofsFor, rosterFor } from '@
 import Rivalry from '@/components/Rivalry';
 import KnowYourOpponent from '@/components/KnowYourOpponent';
 import { trustFor } from '@/lib/badges';
-import { acceptChallenge, cancelChallenge, escalateMatch, reportResult, uploadProof } from '@/lib/actions';
+import { acceptChallenge, cancelChallenge, escalateMatch, reportResult, settleOverdue, uploadProof } from '@/lib/actions';
 import TeamVote from '@/components/TeamVote';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
@@ -15,7 +15,7 @@ import CopyLink from '@/components/CopyLink';
 import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
-import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, STALE_MATCH_HOURS, isStale } from '@/lib/config';
+import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REPORT_DEADLINE_HOURS, STALE_MATCH_HOURS, isStale } from '@/lib/config';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -41,6 +41,7 @@ function Player({ name, tag, xbox = null }: { name: string | null; tag: string; 
 export default async function ChallengePage({ params, searchParams }: Props) {
   const { id } = await params;
   const { error } = await searchParams;
+  if (/^[0-9a-f-]{36}$/i.test(id)) await settleOverdue(id);
   const c = await getChallenge(id);
   if (!c) notFound();
   const me = await currentUser();
@@ -91,7 +92,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
             meId={me?.id ?? null}
             canJoinB={!!c.opponent_id || !c.invited_id || c.invited_id === me?.id}
             winningTeam={c.winning_team}
-            signupHref={`/signup?ref=${encodeURIComponent(c.creator_name)}`}
+            signupHref={`/signup?ref=${encodeURIComponent(c.creator_name)}&next=${encodeURIComponent(`/c/${c.id}`)}`}
           />
         ) : (
         <div className="mt-6 flex items-center gap-4">
@@ -130,7 +131,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
               <button className="btn-primary">Accept · {c.stake} credit entry</button>
             </form>
           )}
-          {!me && !team && <Link href={`/signup?ref=${encodeURIComponent(c.creator_name)}`} className="btn-primary">Sign up to accept</Link>}
+          {!me && !team && <Link href={`/signup?ref=${encodeURIComponent(c.creator_name)}&next=${encodeURIComponent(`/c/${c.id}`)}`} className="btn-primary">Sign up to accept</Link>}
           {isCreator && (
             <>
               <CopyLink path={`/c/${c.id}`} label="Share challenge link" text={`${c.creator_name} challenged you on ${c.game}`} />
@@ -149,11 +150,11 @@ export default async function ChallengePage({ params, searchParams }: Props) {
       {c.status === 'accepted' && !team && isCaptain && (
         <div className="card space-y-3">
           {myReport ? (
-            <p className="text-sm text-muted">You reported a result. Waiting for your opponent to report.</p>
+            <p className="text-sm text-muted">You reported a result. Waiting for your opponent. If they don&apos;t report within {REPORT_DEADLINE_HOURS}h, your result stands.</p>
           ) : (
             <>
               <p className="font-semibold">Match done? Report the result.</p>
-              <p className="text-sm text-muted">If you both agree, the prize is sent instantly. If you lost, say so and it settles right away.</p>
+              <p className="text-sm text-muted">Credits are locked. If you both agree, the prize is sent instantly. If you lost, say so and it settles right away. If only one of you reports, that result stands after {REPORT_DEADLINE_HOURS}h.</p>
               <div className="flex gap-3">
                 <form action={reportResult}>
                   <input type="hidden" name="id" value={c.id} />
