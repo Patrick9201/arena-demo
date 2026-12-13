@@ -27,6 +27,7 @@ export default async function AdminInvites() {
         <div className="flex gap-2">
           <Link href="/admin" className="btn-ghost">Disputes</Link>
           <Link href="/admin/waitlist" className="btn-ghost">Waitlist</Link>
+          <Link href="/admin/promos" className="btn-ghost">Promos</Link>
         </div>
       </div>
 

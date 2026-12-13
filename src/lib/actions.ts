@@ -627,3 +627,51 @@ export async function leaveCrew(form: FormData) {
   await sql`delete from crew_members where user_id = ${me.id} and crew_id = (select id from crews where code = ${code})`;
   redirect('/crews');
 }
+
+/* ---------- Promo codes ---------- */
+
+const PROMO_RE = /^[A-Z0-9]{3,20}$/;
+
+/** A player redeems a promo code once. Credits go through the ledger like every other credit move. */
+export async function redeemPromo(form: FormData) {
+  const me = await requireUser();
+  const code = str(form, 'code').toUpperCase();
+  if (!PROMO_RE.test(code)) back('/wallet', 'That promo code is not valid.');
+  let credits = 0;
+  const err = await sql.begin(async (tx) => {
+    const [p] = await tx`select credits, max_uses, uses, expires_at < now() as expired from promo_codes where code = ${code} for update`;
+    if (!p) return 'That promo code is not valid.';
+    if (p.expired) return 'That promo code has expired.';
+    if (p.uses >= p.max_uses) return 'That promo code has been used up.';
+    const got = await tx`insert into promo_redemptions (code, user_id) values (${code}, ${me.id}) on conflict do nothing returning code`;
+    if (!got.length) return 'You already used that promo code.';
+    await tx`update promo_codes set uses = uses + 1 where code = ${code}`;
+    await tx`update users set balance = balance + ${p.credits} where id = ${me.id}`;
+    await tx`insert into ledger (user_id, amount, kind) values (${me.id}, ${p.credits}, 'promo')`;
+    credits = p.credits;
+    return null;
+  });
+  if (err) back('/wallet', err);
+  revalidatePath('/wallet');
+  redirect(`/wallet?added=${credits}`);
+}
+
+export async function createPromo(form: FormData) {
+  const me = await requireUser();
+  if (!isAdmin(me)) back('/', 'Admins only.');
+  const code = str(form, 'code').toUpperCase();
+  const credits = Number(str(form, 'credits'));
+  const maxUses = Number(str(form, 'max_uses'));
+  const days = Number(str(form, 'days') || '0');
+  const self = '/admin/promos';
+  if (!PROMO_RE.test(code)) back(self, 'Code must be 3 to 20 letters or numbers.');
+  if (!Number.isInteger(credits) || credits < 1 || credits > 1000) back(self, 'Credits must be 1 to 1,000.');
+  if (!Number.isInteger(maxUses) || maxUses < 1 || maxUses > 100000) back(self, 'Max uses must be 1 to 100,000.');
+  if (!Number.isInteger(days) || days < 0 || days > 365) back(self, 'Days must be 0 (no end) to 365.');
+  const made = await sql`insert into promo_codes (code, credits, max_uses, expires_at)
+    values (${code}, ${credits}, ${maxUses}, ${days ? sql`now() + make_interval(days => ${days})` : null})
+    on conflict do nothing returning code`;
+  if (!made.length) back(self, 'That code already exists.');
+  revalidatePath(self);
+  redirect(self);
+}
