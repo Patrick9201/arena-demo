@@ -224,3 +224,22 @@ create table if not exists crew_members (
   primary key (crew_id, user_id)
 );
 create index if not exists crew_members_user on crew_members (user_id);
+
+-- Promo codes (roadmap #12): admin-made codes that add play credits once per player, through the ledger.
+create table if not exists promo_codes (
+  code text primary key check (code ~ '^[A-Z0-9]{3,20}$'),
+  credits integer not null check (credits between 1 and 1000),
+  max_uses integer not null check (max_uses between 1 and 100000),
+  uses integer not null default 0,
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create table if not exists promo_redemptions (
+  code text not null references promo_codes(code) on delete cascade,
+  user_id uuid not null references users(id),
+  created_at timestamptz not null default now(),
+  primary key (code, user_id)
+);
+alter table ledger drop constraint if exists ledger_kind_check;
+alter table ledger add constraint ledger_kind_check
+  check (kind in ('signup_bonus','referral_bonus','escrow','refund','payout','promo'));
