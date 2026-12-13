@@ -12,6 +12,7 @@ import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
 import XboxBadge from '@/components/XboxBadge';
 import CopyLink from '@/components/CopyLink';
+import QrJoin from '@/components/QrJoin';
 import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
@@ -135,6 +136,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           {isCreator && (
             <>
               <CopyLink path={`/c/${c.id}`} label="Share challenge link" text={`${c.creator_name} challenged you on ${c.game}`} />
+              <QrJoin path={`/c/${c.id}`} label={`QR code to join this ${c.game} match`} />
               <form action={cancelChallenge}>
                 <input type="hidden" name="id" value={c.id} />
                 <button className="btn-danger">Cancel and refund</button>
