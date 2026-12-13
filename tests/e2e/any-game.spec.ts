@@ -30,3 +30,18 @@ test('a game that is not on the list is refused', async ({ browser }) => {
   await a.page.getByRole('button', { name: 'Lock in entry and create' }).click();
   await expect(a.page.getByText('Pick a game from the list.')).toBeVisible();
 });
+
+test('in person: the creator shows a QR code that opens the match for the other player @mobile', async ({ browser }) => {
+  const a = await newPlayer(browser, 'qra');
+  const url = await createChallenge(a.page, { game: 'Darts', stake: 10 });
+  await a.page.getByText('Show QR code').click();
+  const qr = a.page.getByTestId('qr-join').getByRole('img', { name: 'QR code to join this Darts match' });
+  await expect(qr).toBeVisible();
+  await expect(qr.locator('svg')).toHaveCount(1);
+  // A visitor who opens the link (what the QR holds) lands on the match with a way in.
+  const v = await (await browser.newContext()).newPage();
+  await v.goto(url);
+  await expect(v.getByRole('link', { name: 'Sign up to accept' })).toBeVisible();
+  // Only the creator gets the QR code.
+  await expect(v.getByTestId('qr-join')).toHaveCount(0);
+});
