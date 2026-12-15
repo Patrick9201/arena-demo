@@ -251,3 +251,6 @@ alter table ledger add constraint ledger_kind_check
 
 -- Private profiles: record, rivals and match history visible only to friends (roadmap #8).
 alter table users add column if not exists is_private boolean not null default false;
+
+-- Counter-offers: an invited player answers a 1v1 challenge with their own terms (roadmap, competitor gap).
+alter table challenges add column if not exists counter_of uuid references challenges(id);

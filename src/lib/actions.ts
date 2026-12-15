@@ -231,6 +231,39 @@ async function refundAll(tx: TransactionSql, id: string, stake: number) {
   }
 }
 
+/** Counter-offer: the invited player of a 1v1 challenge proposes their own entry, mode or rules. In one
+ * transaction the original challenge is cancelled and refunded to its creator, and a new challenge with
+ * the new terms goes back to the creator, with the counter-offering player's entry locked. The creator
+ * accepts it like any challenge, or ignores it and the counter-offering player can cancel it. */
+export async function counterOffer(form: FormData) {
+  const me = await requireUser();
+  const id = str(form, 'id');
+  const mode = str(form, 'mode').slice(0, 60);
+  const rules = str(form, 'rules').slice(0, 500);
+  const stake = Math.floor(Number(form.get('stake')));
+  const self = `/c/${id}`;
+  if (!Number.isFinite(stake) || stake < 1 || stake > MAX_STAKE) back(self, `Entry must be between 1 and ${MAX_STAKE} credits.`);
+  const res = await sql.begin(async (tx) => {
+    const [c] = await tx`select * from challenges where id = ${id} for update`;
+    if (!c || c.status !== 'open' || c.invited_id !== me.id || c.opponent_id || c.team_size !== 1) return { err: 'Only the invited player can counter an open 1v1 challenge.' };
+    const [u] = await tx`select balance from users where id = ${me.id} for update`;
+    if (u.balance < stake) return { err: 'Not enough credits for that entry.' };
+    await tx`update challenges set status = 'cancelled' where id = ${id}`;
+    await refundAll(tx, id, c.stake);
+    const [n] = await tx`
+      insert into challenges (creator_id, invited_id, game, mode, rules, stake, team_size, counter_of)
+      values (${me.id}, ${c.creator_id}, ${c.game}, ${mode}, ${rules}, ${stake}, 1, ${id})
+      returning id`;
+    await tx`insert into match_players (challenge_id, user_id, team) values (${n.id}, ${me.id}, 'A')`;
+    await tx`update users set balance = balance - ${stake} where id = ${me.id}`;
+    await tx`insert into ledger (user_id, challenge_id, amount, kind) values (${me.id}, ${n.id}, ${-stake}, 'escrow')`;
+    return { next: n.id as string };
+  });
+  if ('err' in res) back(self, res.err!);
+  revalidatePath('/');
+  redirect(`/c/${res.next}`);
+}
+
 export async function cancelChallenge(form: FormData) {
   const me = await requireUser();
   const id = str(form, 'id');

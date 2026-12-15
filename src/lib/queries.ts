@@ -32,6 +32,7 @@ export type ChallengeRow = {
   first_report_at: Date | null;
   reviewed_at: Date | null;
   decision_note: string | null;
+  counter_of: string | null;
 };
 
 const base = () => sql`
@@ -49,6 +50,12 @@ export async function getChallenge(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const rows = await sql<ChallengeRow[]>`${base()} where c.id = ${id}`;
   return rows[0] ?? null;
+}
+
+/** The counter-offer that replaced a cancelled challenge, if any. */
+export async function counterFor(id: string) {
+  const [r] = await sql<{ id: string; stake: number }[]>`select id, stake from challenges where counter_of = ${id} limit 1`;
+  return r ?? null;
 }
 
 export async function openChallenges(viewerId: string | null, limit = 30) {
