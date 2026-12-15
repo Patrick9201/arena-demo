@@ -1,4 +1,5 @@
 import type { ChallengeRow } from '@/lib/queries';
+import { GAMES, matchCode } from '@/lib/config';
 
 const STEPS = ['Posted', 'Accepted', 'Play', 'Report', 'Settled'];
 
@@ -9,6 +10,9 @@ export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId:
   const isOpponent = viewerId === c.opponent_id;
   const myReport = isCreator ? c.creator_report : isOpponent ? c.opponent_report : null;
   const other = isCreator ? c.opponent_name : c.creator_name;
+  // Only video games are played online. Cornhole, pool, chess and the rest are played in person.
+  const online = GAMES.includes(c.game);
+  const otherTag = isCreator ? c.opponent_xbox : c.creator_xbox;
 
   let step = 0;
   let next = '';
@@ -18,17 +22,23 @@ export default function MatchSteps({ c, viewerId }: { c: ChallengeRow; viewerId:
       ? `Waiting for ${c.invited_name} to accept. Send them the link so they see it.`
       : 'Waiting for someone to accept. Share the link with your squad to fill the spot faster.';
     else if (c.team_size > 1) next = `Join a team to lock in your entry. The match starts when both teams have ${c.team_size} players.`;
-    else next = 'Accept to lock in your entry. Then add your opponent on Xbox and play.';
+    else next = online
+      ? 'Accept to lock in your entry. Then add your opponent on Xbox and play.'
+      : 'Accept to lock in your entry. Then meet up and play.';
   } else if (c.status === 'accepted') {
     if (c.team_size > 1) {
       // Team matches: every player votes, so the captain-level columns don't say what this viewer did.
       step = 2;
-      next = 'Get both squads into a lobby, play, then everyone votes on the result below. Snap the final scoreboard just in case.';
+      next = online
+        ? 'Get both squads into a lobby, play, then everyone votes on the result below. Snap the final scoreboard just in case.'
+        : `Get both teams together, play, then everyone votes on the result below. Snap the final score with match code ${matchCode(c.id)} in the shot.`;
     } else {
       step = myReport ? 3 : 2;
       if (isCreator || isOpponent) next = myReport
         ? `You reported. Waiting on ${other}. This page updates by itself.`
-        : `Add ${other} on Xbox (gamertag: ${other}), play the match, then report the result here. Snap the final scoreboard just in case.`;
+        : online
+          ? `Add ${other} on Xbox (${otherTag ? `gamertag: ${otherTag}` : 'message them for their gamertag'}), play the match, then report the result here. Snap the final scoreboard just in case.`
+          : `Meet up with ${other}, play, then report the result here. Snap the final score with match code ${matchCode(c.id)} in the shot.`;
     }
   } else if (c.status === 'disputed') {
     step = 3; // the dispute card below already explains what to do

@@ -11,6 +11,15 @@ test('a cornhole match runs end to end like any other @mobile', async ({ browser
   const url = await createChallenge(a.page, { to: b.name, game: 'Cornhole', mode: 'First to 21', stake: 20 });
   await expect(a.page.getByText('Cornhole').first()).toBeVisible();
   await accept(b.page, url);
+  // In-person games get in-person instructions, never "add them on Xbox" (#74).
+  await expect(b.page.getByTestId('match-steps')).toContainText(`Meet up with ${a.name}`);
+  await expect(b.page.getByTestId('match-steps')).not.toContainText('Xbox');
+  // Long names wrap inside the card instead of running off a phone screen (#74).
+  const card = await b.page.locator('main .card').first().boundingBox();
+  for (const n of [a.name, b.name]) {
+    const box = await b.page.locator('main .card').first().getByRole('link', { name: n, exact: true }).boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(card!.x + card!.width);
+  }
   await report(b.page, url, 'lost');
   await a.page.goto(url);
   await expect(a.page.getByText(/Settled/).first()).toBeVisible();

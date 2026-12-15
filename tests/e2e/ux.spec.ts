@@ -50,7 +50,7 @@ test('match page says what to do next and updates without a reload @mobile', asy
   await b.page.goto(url);
   await expect(b.page.getByTestId('match-steps')).toContainText('Accept to lock');
   await accept(b.page, url);
-  await expect(b.page.getByTestId('match-steps')).toContainText(`Add ${a.name} on Xbox`);
+  await expect(b.page.getByTestId('match-steps')).toContainText(`Add ${a.name} on Xbox (message them for their gamertag)`);
 
   // The challenger never reloads: auto-refresh brings in the accept.
   await expect(a.page.getByTestId('match-steps')).toContainText(`Add ${b.name} on Xbox`, { timeout: 30_000 });

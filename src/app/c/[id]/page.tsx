@@ -26,11 +26,11 @@ type Props = {
 
 function Player({ name, tag, xbox = null }: { name: string | null; tag: string; xbox?: string | null }) {
   return (
-    <div className="flex-1 text-center">
+    <div className="min-w-0 flex-1 text-center">
       <p className="text-xs uppercase tracking-wide text-muted">{tag}</p>
       {name ? (
         <>
-          <Link href={`/u/${encodeURIComponent(name)}`} className="mt-1 block text-xl font-black hover:text-brand">{name}</Link>
+          <Link href={`/u/${encodeURIComponent(name)}`} className="mt-1 block text-xl font-black [overflow-wrap:anywhere] hover:text-brand">{name}</Link>
           {xbox && <XboxBadge gamertag={xbox} username={name} />}
         </>
       ) : (
