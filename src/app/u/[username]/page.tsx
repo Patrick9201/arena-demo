@@ -7,6 +7,7 @@ import { trustFor } from '@/lib/badges';
 import Badges from '@/components/Badges';
 import XboxBadge from '@/components/XboxBadge';
 import { relation } from '@/lib/messages';
+import { PROVISIONAL_MATCHES, ratingsFor } from '@/lib/rating';
 
 export default async function ProfilePage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -20,12 +21,13 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   if (!p) notFound();
   const me = await currentUser();
   const isMe = me?.id === p.id;
-  const [following, matches, rivals, vsMe, trust] = await Promise.all([
+  const [following, matches, rivals, vsMe, trust, ratings] = await Promise.all([
     me && !isMe ? isFollowing(me.id, p.id) : false,
     history(p.id),
     topRivals(p.id),
     me && !isMe ? headToHead(me.id, p.id) : null,
     trustFor([p.id]),
+    ratingsFor(p.id),
   ]);
   const rel = me && !isMe ? await relation(me.id, p.id) : null;
   const t = trust.get(p.id);
@@ -95,6 +97,20 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
           You vs {p.username}: <b className={vsMe.aWins >= vsMe.bWins ? 'text-brand' : 'text-red-300'}>{vsMe.aWins}-{vsMe.bWins}</b>
           {vsMe.aWins < vsMe.bWins && ' · time to run it back'}
         </p>
+      )}
+
+      {!locked && ratings.length > 0 && (
+        <section data-testid="skill-ratings">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Skill ratings</h2>
+          <ul className="flex flex-wrap gap-2">
+            {ratings.map((r) => (
+              <li key={r.game} className="rounded-full border border-line px-3 py-1 text-sm">
+                {r.game} <b className="text-brand">{r.matches < PROVISIONAL_MATCHES ? 'New' : r.rating}</b>
+                <span className="text-muted"> · {r.matches} {r.matches === 1 ? 'match' : 'matches'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {!locked && rivals.length > 0 && (
