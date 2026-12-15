@@ -135,13 +135,36 @@ export async function followList(userId: string, which: 'followers' | 'following
     : sql<{ username: string }[]>`select u.username from follows f join users u on u.id = f.followee_id where f.follower_id = ${userId} order by f.created_at desc`;
 }
 
-export async function leaderboard(limit = 50) {
-  return sql<{ username: string; wins: number; losses: number }[]>`
+export type BoardOpts = { by?: 'record' | 'credits'; game?: string; week?: boolean };
+
+/** Site leaderboard. By record (wins, then fewest losses) or by credits won from matches (net of entries,
+ * refunds and payouts; bonuses don't count). The credits board lists only players who share amounts.
+ * Optional game filter and "this week" window (settled in the last 7 days). */
+export async function leaderboard(limit = 50, opts: BoardOpts = {}) {
+  const game = opts.game ?? null;
+  const since = opts.week ? sql`and c.settled_at > now() - interval '7 days'` : sql``;
+  const byGame = game ? sql`and c.game = ${game}` : sql``;
+  if (opts.by === 'credits') {
+    return sql<{ username: string; wins: number; losses: number; net: number }[]>`
+      select u.username,
+        count(distinct c.id) filter (where mp.team = c.winning_team)::int as wins,
+        count(distinct c.id) filter (where mp.team <> c.winning_team)::int as losses,
+        coalesce((select sum(l.amount)::int from ledger l join challenges c2 on c2.id = l.challenge_id
+          where l.user_id = u.id and l.kind in ('escrow','refund','payout') and c2.status = 'settled'
+            ${game ? sql`and c2.game = ${game}` : sql``}
+            ${opts.week ? sql`and c2.settled_at > now() - interval '7 days'` : sql``}), 0) as net
+      from users u join match_players mp on mp.user_id = u.id
+      join challenges c on c.id = mp.challenge_id and c.status = 'settled' ${byGame} ${since}
+      where u.username !~* ${QA_ACCOUNTS} and u.show_amounts
+      group by u.id order by net desc, wins desc limit ${limit}`;
+  }
+  return sql<{ username: string; wins: number; losses: number; net: number | null }[]>`
     select u.username,
       count(*) filter (where mp.team = c.winning_team)::int as wins,
-      count(*) filter (where mp.team <> c.winning_team)::int as losses
+      count(*) filter (where mp.team <> c.winning_team)::int as losses,
+      null::int as net
     from users u join match_players mp on mp.user_id = u.id
-    join challenges c on c.id = mp.challenge_id and c.status = 'settled'
+    join challenges c on c.id = mp.challenge_id and c.status = 'settled' ${byGame} ${since}
     where u.username !~* ${QA_ACCOUNTS}
     group by u.id order by wins desc, losses asc limit ${limit}`;
 }
