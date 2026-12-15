@@ -4,6 +4,7 @@ import { currentUser, isAdmin } from '@/lib/auth';
 import { amountsHidden, getChallenge, headToHead, proofsFor, rosterFor } from '@/lib/queries';
 import Rivalry from '@/components/Rivalry';
 import KnowYourOpponent from '@/components/KnowYourOpponent';
+import { ratingsIn } from '@/lib/rating';
 import { trustFor } from '@/lib/badges';
 import { acceptChallenge, cancelChallenge, escalateMatch, reportResult, settleOverdue, uploadProof } from '@/lib/actions';
 import TeamVote from '@/components/TeamVote';
@@ -65,6 +66,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const h2h = c.opponent_id && c.status !== 'cancelled' ? await headToHead(c.creator_id, c.opponent_id) : null;
   const sideIds = [c.creator_id, c.opponent_id ?? c.invited_id].filter((x): x is string => !!x);
   const trust = await trustFor(sideIds);
+  const ratings = c.status === 'open' ? await ratingsIn(c.game, sideIds) : undefined;
   // Respect "Show amounts": outsiders don't see the credits once a match is under way.
   const hideAmounts = !isPlayer && !isAdmin(me) && c.status !== 'open' && (await amountsHidden(c.id));
   const canAddProof = isPlayer && (c.status === 'accepted' || c.status === 'disputed') && myProofs < PROOF_MAX_PER_PLAYER;
@@ -104,7 +106,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         )}
         {c.rules && <p className="mt-6 whitespace-pre-wrap rounded-lg bg-bg p-3 text-sm text-muted">{c.rules}</p>}
       </div>
-      {c.status === 'open' && <KnowYourOpponent players={sideIds.map((x) => trust.get(x)).filter((t) => !!t)} />}
+      {c.status === 'open' && <KnowYourOpponent players={sideIds.map((x) => trust.get(x)).filter((t) => !!t)} game={c.game} ratings={ratings} />}
       <MatchSteps c={c} viewerId={me?.id ?? null} />
 
       {c.status === 'settled' && (
