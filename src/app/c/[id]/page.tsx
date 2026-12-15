@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { currentUser, isAdmin } from '@/lib/auth';
-import { amountsHidden, getChallenge, headToHead, proofsFor, rosterFor } from '@/lib/queries';
+import { amountsHidden, counterFor, getChallenge, headToHead, proofsFor, rosterFor } from '@/lib/queries';
 import Rivalry from '@/components/Rivalry';
 import KnowYourOpponent from '@/components/KnowYourOpponent';
 import { ratingsIn } from '@/lib/rating';
 import { trustFor } from '@/lib/badges';
-import { acceptChallenge, cancelChallenge, escalateMatch, reportResult, settleOverdue, uploadProof } from '@/lib/actions';
+import { acceptChallenge, cancelChallenge, counterOffer, escalateMatch, reportResult, settleOverdue, uploadProof } from '@/lib/actions';
 import TeamVote from '@/components/TeamVote';
 import ProofUpload from '@/components/ProofUpload';
 import ProofList from '@/components/ProofList';
@@ -18,7 +18,7 @@ import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
 import DisputeTimeline from '@/components/DisputeTimeline';
-import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REPORT_DEADLINE_HOURS, STALE_MATCH_HOURS, isStale, matchCode } from '@/lib/config';
+import { MAX_STAKE, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REPORT_DEADLINE_HOURS, STALE_MATCH_HOURS, isStale, matchCode } from '@/lib/config';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -67,6 +67,7 @@ export default async function ChallengePage({ params, searchParams }: Props) {
   const h2h = c.opponent_id && c.status !== 'cancelled' ? await headToHead(c.creator_id, c.opponent_id) : null;
   const sideIds = [c.creator_id, c.opponent_id ?? c.invited_id].filter((x): x is string => !!x);
   const trust = await trustFor(sideIds);
+  const counterNext = c.status === 'cancelled' ? await counterFor(c.id) : null;
   const ratings = c.status === 'open' ? await ratingsIn(c.game, sideIds) : undefined;
   // Respect "Show amounts": outsiders don't see the credits once a match is under way.
   const hideAmounts = !isPlayer && !isAdmin(me) && c.status !== 'open' && (await amountsHidden(c.id));
@@ -120,7 +121,13 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           </p>
         </div>
       )}
-      {c.status === 'cancelled' && <div className="card text-center text-muted">This challenge was cancelled and entries were returned.</div>}
+      {c.status === 'cancelled' && (counterNext ? (
+        <div className="card text-center" data-testid="countered">
+          {c.invited_name} sent a counter-offer, so this challenge was cancelled and entries were returned.{' '}
+          <Link href={`/c/${counterNext.id}`} className="font-semibold text-brand underline underline-offset-4">See the counter-offer</Link>
+        </div>
+      ) : <div className="card text-center text-muted">This challenge was cancelled and entries were returned.</div>)}
+      {c.counter_of && c.status === 'open' && <p className="card text-center text-sm" data-testid="is-counter">Counter-offer from {c.creator_name}. Accept these terms or let it sit.</p>}
       {c.status === 'disputed' && (
         <div className="card border-amber-400/50 text-center text-amber-200">
           The players reported different winners. An admin will review it. Upload a screenshot of the final scoreboard below.
@@ -143,6 +150,28 @@ export default async function ChallengePage({ params, searchParams }: Props) {
               <input type="hidden" name="id" value={c.id} />
               <button className="btn-primary">Accept · {c.stake} credit entry</button>
             </form>
+          )}
+          {canAccept && !team && c.invited_id === me?.id && (
+            <details className="w-full" data-testid="counter-offer">
+              <summary className="btn-ghost inline-flex cursor-pointer list-none">Counter-offer</summary>
+              <form action={counterOffer} className="mt-3 space-y-3 rounded-lg bg-bg p-3">
+                <input type="hidden" name="id" value={c.id} />
+                <p className="text-sm text-muted">Propose your own terms. This challenge is cancelled and {c.creator_name}&apos;s entry is returned; your offer goes to them to accept.</p>
+                <div>
+                  <label className="label" htmlFor="counter_stake">Entry (credits)</label>
+                  <input className="input" id="counter_stake" name="stake" type="number" min={1} max={MAX_STAKE} required defaultValue={c.stake} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="counter_mode">Mode</label>
+                  <input className="input" id="counter_mode" name="mode" maxLength={60} defaultValue={c.mode} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="counter_rules">Rules</label>
+                  <textarea className="input" id="counter_rules" name="rules" rows={2} maxLength={500} defaultValue={c.rules} />
+                </div>
+                <button className="btn-primary">Send counter-offer</button>
+              </form>
+            </details>
           )}
           {!me && !team && <Link href={`/signup?ref=${encodeURIComponent(c.creator_name)}&next=${encodeURIComponent(`/c/${c.id}`)}`} className="btn-primary">Sign up to accept</Link>}
           {isCreator && (
