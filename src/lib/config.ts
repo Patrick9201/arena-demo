@@ -73,6 +73,11 @@ export const REPORT_DEADLINE_HOURS = 24;
 /** Disputes: an admin aims to rule within this many hours of the dispute starting. */
 export const DISPUTE_DECISION_HOURS = 24;
 export const DECISION_NOTE_MAX = 280;
+/** Whole hours left until an admin aims to rule on a dispute that started at `start` (0 or less = overdue). */
+export function hoursUntilDecision(start: Date | string | null): number | null {
+  if (!start) return null;
+  return Math.ceil((new Date(start).getTime() + DISPUTE_DECISION_HOURS * 3600_000 - Date.now()) / 3600_000);
+}
 /** A match nobody reports on (and no admin decides) is cancelled and refunded after this many days. */
 export const UNREPORTED_REFUND_DAYS = 7;
 

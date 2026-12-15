@@ -1,4 +1,4 @@
-import { DISPUTE_DECISION_HOURS } from '@/lib/config';
+import { DISPUTE_DECISION_HOURS, hoursUntilDecision } from '@/lib/config';
 
 type Props = {
   status: string;
@@ -15,8 +15,7 @@ export default function DisputeTimeline({ status, disputedAt, reviewedAt, decisi
   const decided = status !== 'disputed';
   const stage = decided ? 2 : reviewedAt ? 1 : 0;
   const start = disputedAt ?? fallbackStart;
-  const dueMs = start ? new Date(start).getTime() + DISPUTE_DECISION_HOURS * 3600_000 : null;
-  const hoursLeft = dueMs ? Math.ceil((dueMs - Date.now()) / 3600_000) : null;
+  const hoursLeft = hoursUntilDecision(start);
   return (
     <div className="card space-y-3" data-testid="dispute-timeline">
       <ol className="flex items-center gap-2 text-sm" aria-label="Dispute status">
