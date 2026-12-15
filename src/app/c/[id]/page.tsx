@@ -16,7 +16,7 @@ import QrJoin from '@/components/QrJoin';
 import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
-import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REPORT_DEADLINE_HOURS, STALE_MATCH_HOURS, isStale } from '@/lib/config';
+import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REPORT_DEADLINE_HOURS, STALE_MATCH_HOURS, isStale, matchCode } from '@/lib/config';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -203,7 +203,9 @@ export default async function ChallengePage({ params, searchParams }: Props) {
           <p className="font-semibold">Proof</p>
           {canAddProof && (
             <p className="text-sm text-muted">
-              Snap the final scoreboard showing both gamertags. Only you, your opponent and admins can see it.
+              Snap the final score. For games off a screen (cornhole, pool, darts), put the match code{' '}
+              <b className="font-mono text-white" data-testid="match-code">{matchCode(c.id)}</b> in the shot, written on paper or on a phone,
+              so it&apos;s clearly from this match. Only players and admins can see proof.
             </p>
           )}
           <ProofList proofs={proofs} />

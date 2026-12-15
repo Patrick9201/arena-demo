@@ -77,3 +77,8 @@ export const UNREPORTED_REFUND_DAYS = 7;
 export function isStale(acceptedAt: Date | string | null): boolean {
   return !!acceptedAt && Date.now() - new Date(acceptedAt).getTime() > STALE_MATCH_HOURS * 3600_000;
 }
+
+/** Short code players put in their proof photo (on paper, a phone screen, chalk) so it is clearly from this match. */
+export function matchCode(challengeId: string) {
+  return challengeId.replace(/-/g, '').slice(0, 4).toUpperCase();
+}

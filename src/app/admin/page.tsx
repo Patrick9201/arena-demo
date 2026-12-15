@@ -5,7 +5,7 @@ import { aiVerdictsFor, disputes, proofsForMany, type AiVerdict } from '@/lib/qu
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
 import { aiSuggest, resolveDispute } from '@/lib/actions';
-import { AI_ENABLED } from '@/lib/config';
+import { AI_ENABLED, matchCode } from '@/lib/config';
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -54,6 +54,7 @@ export default async function Admin({ searchParams }: Props) {
               <p className="text-sm text-muted">
                 {c.status === 'accepted' ? 'No result yet, more than a day after the match started. Pick the winner from the proof, or void and refund everyone.' : 'The players reported different winners.'}
               </p>
+              <p className="text-xs text-muted">Match code in photos should read <b className="font-mono text-white">{matchCode(c.id)}</b>.</p>
               <ProofList proofs={ps} />
               {AI_ENABLED && <AiBox v={verdicts.get(c.id)} proofCount={ps.length} />}
               <div className="flex flex-wrap gap-2">

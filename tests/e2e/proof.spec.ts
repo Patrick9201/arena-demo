@@ -7,6 +7,11 @@ test('players upload proof in a dispute, admin sees it and settles @mobile', asy
   const url = await createChallenge(a.page, { to: b.name, stake: 100 });
   await accept(b.page, url);
 
+  // Each match shows a short code to put in photos of games played off a screen.
+  const code = url.split('/c/')[1].replace(/-/g, '').slice(0, 4).toUpperCase();
+  await a.page.goto(url);
+  await expect(a.page.getByTestId('match-code')).toHaveText(code);
+
   // Proof can be added before reporting too.
   await upload(a.page, url, { name: 'score.png', mimeType: 'image/png', buffer: PNG });
   await expect(a.page.getByRole('img', { name: `Proof from ${a.name}` })).toBeVisible();
@@ -28,6 +33,7 @@ test('players upload proof in a dispute, admin sees it and settles @mobile', asy
   const card = admin.locator('.card', { hasText: `${a.name} vs ${b.name}` });
   await expect(card.getByRole('img', { name: `Proof from ${a.name}` })).toBeVisible();
   await expect(card.getByRole('img', { name: `Proof from ${b.name}` })).toBeVisible();
+  await expect(card.getByText(code, { exact: true })).toBeVisible();
   await card.getByRole('button', { name: `${a.name} won` }).click();
   await expect(admin.locator('.card', { hasText: `${a.name} vs ${b.name}` })).toHaveCount(0);
   expect(await balance(a.page)).toBe(1080);
