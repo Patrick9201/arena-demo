@@ -12,7 +12,7 @@ import { createSession, destroySession, requireUser, isAdmin } from './auth';
 import { cleanCode, inviteOnly } from './beta';
 import { CREW_MAX_MEMBERS, CREW_MAX_PER_USER } from './crews';
 import { exifTakenAt, type TakenAt } from './exif';
-import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS } from './config';
+import { ALL_GAMES, MAX_STAKE, MAX_TEAM_SIZE, PROOF_MAX_BYTES, PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REFERRAL_CREDITS, REFERRAL_MAX_PER_DAY, REFERRAL_MIN_MATCHES, REFERRAL_MIN_OPPONENTS, REFERRAL_MIN_STAKE, SIGNUP_CREDITS, STALE_MATCH_HOURS, REPORT_DEADLINE_HOURS, UNREPORTED_REFUND_DAYS, DECISION_NOTE_MAX } from './config';
 
 const USERNAME_RE = /^[A-Za-z0-9_ ]{3,20}$/;
 
@@ -330,7 +330,7 @@ async function teamVote(
   if (a && b) {
     if (a === b) await settle(tx, c, captainOf(a));
     else {
-      await tx`update challenges set status = 'disputed' where id = ${c.id}`;
+      await tx`update challenges set status = 'disputed', disputed_at = coalesce(disputed_at, now()) where id = ${c.id}`;
       return 'disputed';
     }
   }
@@ -424,7 +424,7 @@ export async function reportResult(form: FormData) {
     if (otherReport) {
       if (otherReport === claimed) await settle(tx, c as unknown as ChallengeLite, claimed);
       else {
-        await tx`update challenges set status = 'disputed' where id = ${id}`;
+        await tx`update challenges set status = 'disputed', disputed_at = coalesce(disputed_at, now()) where id = ${id}`;
         disputed = true;
       }
     }
@@ -442,6 +442,7 @@ export async function resolveDispute(form: FormData) {
   const id = str(form, 'id');
   const winnerId = str(form, 'winner_id');
   const voidMatch = form.get('void') === '1';
+  const reason = String(form.get('reason') ?? '').trim().slice(0, DECISION_NOTE_MAX);
   await sql.begin(async (tx) => {
     const [c] = await tx`select *, (accepted_at < now() - make_interval(hours => ${STALE_MATCH_HOURS})) as stale
       from challenges where id = ${id} for update`;
@@ -452,9 +453,24 @@ export async function resolveDispute(form: FormData) {
       await refundAll(tx, id, c.stake);
     } else if (winnerId === c.creator_id || winnerId === c.opponent_id) {
       await settle(tx, c as unknown as ChallengeLite, winnerId);
-    }
+    } else return;
+    const note = reason || (voidMatch ? 'An admin reviewed the match and voided it. Entries were returned.' : 'An admin reviewed the reports and proof.');
+    await tx`update challenges set decision_note = ${note}, reviewed_at = coalesce(reviewed_at, now()) where id = ${id}`;
   });
+  revalidatePath(`/c/${id}`);
   revalidatePath('/admin');
+  redirect('/admin');
+}
+
+/** Admin takes a dispute: players see "Under review" on the match. Moves no credits. */
+export async function startReview(form: FormData) {
+  const me = await requireUser();
+  if (!isAdmin(me)) back('/', 'Admins only.');
+  const id = str(form, 'id');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) back('/admin', 'Match not found.');
+  await sql`update challenges set reviewed_at = coalesce(reviewed_at, now()) where id = ${id} and status in ('disputed','accepted')`;
+  revalidatePath('/admin');
+  revalidatePath(`/c/${id}`);
   redirect('/admin');
 }
 
@@ -471,7 +487,7 @@ export async function escalateMatch(form: FormData) {
     const [mine] = await tx`select 1 from match_players where challenge_id = ${id} and user_id = ${me.id}`;
     if (!mine) return 'Only players in this match can do that.';
     if (!c.stale) return `You can send a match to an admin ${STALE_MATCH_HOURS} hours after it starts.`;
-    await tx`update challenges set status = 'disputed' where id = ${id}`;
+    await tx`update challenges set status = 'disputed', disputed_at = coalesce(disputed_at, now()) where id = ${id}`;
     return null;
   });
   if (err) back(`/c/${id}`, err);

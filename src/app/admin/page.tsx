@@ -4,8 +4,8 @@ import { currentUser, isAdmin } from '@/lib/auth';
 import { aiVerdictsFor, disputes, proofsForMany, type AiVerdict } from '@/lib/queries';
 import ProofList from '@/components/ProofList';
 import ErrorBanner from '@/components/ErrorBanner';
-import { aiSuggest, resolveDispute } from '@/lib/actions';
-import { AI_ENABLED, matchCode } from '@/lib/config';
+import { aiSuggest, resolveDispute, startReview } from '@/lib/actions';
+import { AI_ENABLED, DECISION_NOTE_MAX, matchCode } from '@/lib/config';
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -57,19 +57,26 @@ export default async function Admin({ searchParams }: Props) {
               <p className="text-xs text-muted">Match code in photos should read <b className="font-mono text-white">{matchCode(c.id)}</b>.</p>
               <ProofList proofs={ps} />
               {AI_ENABLED && <AiBox v={verdicts.get(c.id)} proofCount={ps.length} />}
+              <form action={resolveDispute} className="space-y-2">
+                <input type="hidden" name="id" value={c.id} />
+                <label className="block text-sm">
+                  <span className="text-muted">Reason players will see (optional)</span>
+                  <input name="reason" maxLength={DECISION_NOTE_MAX} className="input mt-1 w-full" placeholder="e.g. Final scoreboard screenshot shows 3-1" />
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {[{ id: c.creator_id, name: c.creator_name, team: 'A' }, { id: c.opponent_id!, name: c.opponent_name!, team: 'B' }].map((p) => (
+                    <button key={p.id} name="winner_id" value={p.id} className="btn-primary">{c.team_size > 1 ? `Team ${p.team} (${p.name}) won` : `${p.name} won`}</button>
+                  ))}
+                  <button name="void" value="1" className="btn-danger">Void and refund</button>
+                </div>
+              </form>
               <div className="flex flex-wrap gap-2">
-                {[{ id: c.creator_id, name: c.creator_name, team: 'A' }, { id: c.opponent_id!, name: c.opponent_name!, team: 'B' }].map((p) => (
-                  <form key={p.id} action={resolveDispute}>
+                {!c.reviewed_at && (
+                  <form action={startReview}>
                     <input type="hidden" name="id" value={c.id} />
-                    <input type="hidden" name="winner_id" value={p.id} />
-                    <button className="btn-primary">{c.team_size > 1 ? `Team ${p.team} (${p.name}) won` : `${p.name} won`}</button>
+                    <button className="btn-ghost">Mark under review</button>
                   </form>
-                ))}
-                <form action={resolveDispute}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <input type="hidden" name="void" value="1" />
-                  <button className="btn-danger">Void and refund</button>
-                </form>
+                )}
                 {AI_ENABLED && ps.length > 0 && (
                   <form action={aiSuggest}>
                     <input type="hidden" name="id" value={c.id} />

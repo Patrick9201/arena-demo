@@ -17,6 +17,7 @@ import QrJoin from '@/components/QrJoin';
 import TeamRoster from '@/components/TeamRoster';
 import MatchSteps from '@/components/MatchSteps';
 import AutoRefresh from '@/components/AutoRefresh';
+import DisputeTimeline from '@/components/DisputeTimeline';
 import { PROOF_MAX_PER_PLAYER, RAKE_PERCENT, REPORT_DEADLINE_HOURS, STALE_MATCH_HOURS, isStale, matchCode } from '@/lib/config';
 
 type Props = {
@@ -124,6 +125,15 @@ export default async function ChallengePage({ params, searchParams }: Props) {
         <div className="card border-amber-400/50 text-center text-amber-200">
           The players reported different winners. An admin will review it. Upload a screenshot of the final scoreboard below.
         </div>
+      )}
+      {(c.status === 'disputed' || c.decision_note) && (
+        <DisputeTimeline
+          status={c.status}
+          disputedAt={c.disputed_at}
+          reviewedAt={c.reviewed_at}
+          decisionNote={c.decision_note}
+          fallbackStart={c.first_report_at ?? c.accepted_at}
+        />
       )}
 
       {c.status === 'open' && (

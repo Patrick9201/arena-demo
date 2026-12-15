@@ -28,6 +28,10 @@ export type ChallengeRow = {
   team_size: number;
   winning_team: 'A' | 'B' | null;
   player_count: number;
+  disputed_at: Date | null;
+  first_report_at: Date | null;
+  reviewed_at: Date | null;
+  decision_note: string | null;
 };
 
 const base = () => sql`
