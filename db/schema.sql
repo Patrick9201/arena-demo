@@ -243,3 +243,6 @@ create table if not exists promo_redemptions (
 alter table ledger drop constraint if exists ledger_kind_check;
 alter table ledger add constraint ledger_kind_check
   check (kind in ('signup_bonus','referral_bonus','escrow','refund','payout','promo'));
+
+-- Private profiles: record, rivals and match history visible only to friends (roadmap #8).
+alter table users add column if not exists is_private boolean not null default false;

@@ -40,7 +40,7 @@ async function load(params: Props['params']) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await load(params);
-  if (!r) return { title: `Rivalry – ${APP_NAME}` };
+  if (!r || r.ua.is_private || r.ub.is_private) return { title: `Rivalry – ${APP_NAME}` };
   const h = await headToHead(r.ua.id, r.ub.id);
   const title = `${r.ua.username} ${h.aWins}-${h.bWins} ${r.ub.username} · ${APP_NAME} rivalry`;
   return { title, openGraph: { title }, twitter: { title } };
@@ -55,6 +55,14 @@ export default async function RivalryPage({ params }: Props) {
   const side = me?.id === ua.id ? ua : me?.id === ub.id ? ub : null;
   // Credit amounts follow each player's "show amounts" setting: visible to the two players, or to everyone only if both share them.
   const showAmounts = !!side || (ua.show_amounts && ub.show_amounts);
+  // A private player's rivalries are visible only to the two players.
+  if ((ua.is_private || ub.is_private) && !side) {
+    return (
+      <p className="card text-center text-sm" data-testid="private-profile">
+        This rivalry is private. Only {ua.username} and {ub.username} can see it.
+      </p>
+    );
+  }
   const other = side ? (side.id === ua.id ? ub : ua) : null;
   const leader = h.aWins === h.bWins ? null : h.aWins > h.bWins ? ua.username : ub.username;
   const streakName = h.streakName === ua.id ? ua.username : h.streakName === ub.id ? ub.username : null;

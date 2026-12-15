@@ -29,6 +29,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
   ]);
   const rel = me && !isMe ? await relation(me.id, p.id) : null;
   const t = trust.get(p.id);
+  // Private profiles show the record, rivals and history only to the owner and their friends.
+  const locked = p.is_private && !isMe && !rel?.friends;
   const showMoney = isMe || p.show_amounts;
   const total = p.wins + p.losses;
   const path = `/u/${encodeURIComponent(p.username)}`;
@@ -65,6 +67,11 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
             ) : null}
           </div>
         </div>
+        {locked ? (
+          <p className="mt-6 rounded-lg bg-bg p-4 text-center text-sm" data-testid="private-profile">
+            🔒 {p.username}&apos;s profile is private. {me ? 'Add them as a friend to see their record and matches.' : 'Sign in and add them as a friend to see their record.'}
+          </p>
+        ) : (<>
         <div className="mt-6 grid grid-cols-3 gap-3 text-center">
           <div className="rounded-lg bg-bg p-3"><p className="text-2xl font-black text-brand">{p.wins}</p><p className="text-xs text-muted">Wins</p></div>
           <div className="rounded-lg bg-bg p-3"><p className="text-2xl font-black">{p.losses}</p><p className="text-xs text-muted">Losses</p></div>
@@ -79,6 +86,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
             {isMe && !p.show_amounts && ' (only you can see this)'}
           </p>
         )}
+        {isMe && p.is_private && <p className="mt-2 text-center text-xs text-muted">Private profile: only friends see your record and matches.</p>}
+        </>)}
       </div>
 
       {vsMe && vsMe.total > 0 && (
@@ -88,7 +97,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
         </p>
       )}
 
-      {rivals.length > 0 && (
+      {!locked && rivals.length > 0 && (
         <section data-testid="top-rivals">
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Top rivals</h2>
           <div className="grid gap-2 sm:grid-cols-3">
@@ -105,7 +114,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
         </section>
       )}
 
-      <section>
+      {!locked && <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Match history</h2>
         {matches.length === 0 && <p className="text-sm text-muted">No finished matches yet.</p>}
         <div className="space-y-2">
@@ -129,7 +138,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ userna
             );
           })}
         </div>
-      </section>
+      </section>}
     </div>
   );
 }

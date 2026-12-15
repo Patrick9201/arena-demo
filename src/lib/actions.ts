@@ -104,7 +104,8 @@ export async function updateSettings(form: FormData) {
   const me = await requireUser();
   const bio = str(form, 'bio').slice(0, 280);
   const showAmounts = form.get('show_amounts') === 'on';
-  await sql`update users set bio = ${bio}, show_amounts = ${showAmounts} where id = ${me.id}`;
+  const isPrivate = form.get('is_private') === 'on';
+  await sql`update users set bio = ${bio}, show_amounts = ${showAmounts}, is_private = ${isPrivate} where id = ${me.id}`;
   revalidatePath('/', 'layout');
   redirect(`/u/${encodeURIComponent(me.username)}`);
 }

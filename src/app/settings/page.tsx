@@ -46,6 +46,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             <span className="block text-muted">Your wins and losses are always public so opponents can find fair matches. This only controls whether amounts won and lost are visible.</span>
           </span>
         </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" name="is_private" defaultChecked={me.is_private} className="mt-1" />
+          <span>
+            <b>Private profile</b>
+            <span className="block text-muted">Only friends see your record, rivals and match history, and you are left off public leaderboards. Your name and Fair Play badges stay visible so people can still add you.</span>
+          </span>
+        </label>
         <button className="btn-primary w-full">Save</button>
       </form>
     </div>
