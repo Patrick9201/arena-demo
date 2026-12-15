@@ -100,6 +100,7 @@ export type Profile = {
   xbox_gamertag: string | null;
   bio: string;
   show_amounts: boolean;
+  is_private: boolean;
   balance: number;
   created_at: Date;
   wins: number;
@@ -111,7 +112,7 @@ export type Profile = {
 
 export async function getProfile(username: string) {
   const rows = await sql<Profile[]>`
-    select u.id, u.username, u.xbox_gamertag, u.bio, u.show_amounts, u.balance, u.created_at,
+    select u.id, u.username, u.xbox_gamertag, u.bio, u.show_amounts, u.is_private, u.balance, u.created_at,
       (select count(*)::int from challenges c join match_players mp on mp.challenge_id = c.id
          where c.status = 'settled' and mp.user_id = u.id and mp.team = c.winning_team) as wins,
       (select count(*)::int from challenges c join match_players mp on mp.challenge_id = c.id
@@ -155,7 +156,7 @@ export async function leaderboard(limit = 50, opts: BoardOpts = {}) {
             ${opts.week ? sql`and c2.settled_at > now() - interval '7 days'` : sql``}), 0) as net
       from users u join match_players mp on mp.user_id = u.id
       join challenges c on c.id = mp.challenge_id and c.status = 'settled' ${byGame} ${since}
-      where u.username !~* ${QA_ACCOUNTS} and u.show_amounts
+      where u.username !~* ${QA_ACCOUNTS} and u.show_amounts and not u.is_private
       group by u.id order by net desc, wins desc limit ${limit}`;
   }
   return sql<{ username: string; wins: number; losses: number; net: number | null }[]>`
@@ -165,7 +166,7 @@ export async function leaderboard(limit = 50, opts: BoardOpts = {}) {
       null::int as net
     from users u join match_players mp on mp.user_id = u.id
     join challenges c on c.id = mp.challenge_id and c.status = 'settled' ${byGame} ${since}
-    where u.username !~* ${QA_ACCOUNTS}
+    where u.username !~* ${QA_ACCOUNTS} and not u.is_private
     group by u.id order by wins desc, losses asc limit ${limit}`;
 }
 

@@ -13,6 +13,7 @@ export type User = {
   username: string;
   bio: string;
   show_amounts: boolean;
+  is_private: boolean;
   balance: number;
 };
 
@@ -42,7 +43,7 @@ export async function currentUser(): Promise<User | null> {
   const token = store.get(COOKIE)?.value;
   if (!token) return null;
   const rows = await sql<User[]>`
-    select u.id, u.username, u.bio, u.show_amounts, u.balance
+    select u.id, u.username, u.bio, u.show_amounts, u.is_private, u.balance
     from sessions s join users u on u.id = s.user_id
     where s.token = ${token} and s.expires_at > now()`;
   return rows[0] ?? null;
